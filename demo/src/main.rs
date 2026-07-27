@@ -13,10 +13,11 @@ use iced::widget::{column, container, row, Space};
 use iced::{Element, Length, Point, Theme, Vector};
 use rime::theme::{self, ThemeChoice};
 use rime::widgets::{
-    autocomplete_field, bit_grid, button, caption, card, context_menu, grid, header_row, labeled,
-    line_chart, pill, rename_bar, section, secure_input, shortcut_row, slider, stat, text_field,
-    title_strip, tooltip, window_shell, BitBand, CellAlign, GridCell, GridSelection, LineChart,
-    MenuItem, SecretHandle, Series, Suggestion, TooltipPosition,
+    autocomplete_field, bit_grid, button, caption, card, checkerboard, context_menu, filmstrip,
+    grid, header_row, image_view, labeled, line_chart, pill, rename_bar, section, secure_input,
+    shortcut_row, slider, stat, text_field, title_strip, tooltip, window_shell, BitBand, CellAlign,
+    FilmstripItem, FilmstripState, GridCell, GridSelection, LineChart, MenuItem, Rgba, Scaling,
+    SecretHandle, Series, Suggestion, TooltipPosition,
 };
 
 // The demo grid's logical size — big enough to show virtualization + scroll.
@@ -66,7 +67,35 @@ struct Gallery {
     // flyout is expanded (host-owned state, the rime rule).
     menu_open: bool,
     submenu_expanded: bool,
+    // The filmstrip is stateless, so which frame is current lives here.
+    strip_current: usize,
     shot: Option<shot::Shot>,
+}
+
+/// Synthetic frames for the filmstrip and image showcases: a soft-edged disc
+/// sliding across a gradient, with real partial alpha so the checkerboard behind
+/// it has something to show through.
+fn demo_frames() -> Vec<(Vec<u8>, u32, u32)> {
+    const W: u32 = 40;
+    const H: u32 = 30;
+    (0..5)
+        .map(|step| {
+            let mut px = vec![0u8; (W * H * 4) as usize];
+            for y in 0..H {
+                for x in 0..W {
+                    let i = ((y * W + x) * 4) as usize;
+                    px[i] = (x * 255 / (W - 1)) as u8;
+                    px[i + 1] = (y * 255 / (H - 1)) as u8;
+                    px[i + 2] = (step * 48) as u8;
+                    let dx = x as f32 - 6.0 - step as f32 * 7.0;
+                    let dy = y as f32 - H as f32 / 2.0;
+                    let d = (dx * dx + dy * dy).sqrt();
+                    px[i + 3] = ((8.0 - d) * 70.0).clamp(0.0, 255.0) as u8;
+                }
+            }
+            (px, W, H)
+        })
+        .collect()
 }
 
 impl Gallery {
@@ -80,6 +109,9 @@ impl Gallery {
             menu_open: std::env::var("RIME_DEMO_SHOT_MENU").is_ok(),
             submenu_expanded: std::env::var("RIME_DEMO_SHOT_MENU").is_ok(),
             shot: shot::configure(),
+            // Not the first frame, so the strip shows the accent outline and the
+            // tinted fill landing on different cells.
+            strip_current: 2,
             ..Self::default()
         };
         // Pre-fill the secure input so its mask bullets show on launch.
@@ -105,6 +137,7 @@ enum Message {
     CloseMenu,
     ExpandSubmenu(bool),
     MenuPick,
+    StripSelected(usize),
     Shot(shot::Event),
     Noop,
 }
@@ -149,6 +182,7 @@ impl Gallery {
                 self.submenu_expanded = false;
             }
             Message::ExpandSubmenu(open) => self.submenu_expanded = open,
+            Message::StripSelected(index) => self.strip_current = index,
             Message::MenuPick => {
                 self.menu_open = false;
                 self.submenu_expanded = false;
@@ -175,6 +209,21 @@ impl Gallery {
     }
 
     fn view(&self) -> Element<'_, Message> {
+        // Owned here so the borrowed `Rgba` views below outlive the body.
+        let frames = demo_frames();
+        let (frame_w, frame_h) = (frames[0].1, frames[0].2);
+        let strip_captions: Vec<String> = (1..=frames.len()).map(|n| n.to_string()).collect();
+        let strip_badges = ["40", "40", "200", "40", "120"];
+        let strip_items: Vec<FilmstripItem<'_>> = frames
+            .iter()
+            .enumerate()
+            .map(|(index, (pixels, w, h))| {
+                FilmstripItem::new(Rgba::new(*w, *h, pixels).unwrap(), &strip_captions[index])
+                    .badge(strip_badges[index])
+                    // The held frames read as an advisory, exercising the warn tint.
+                    .warn(strip_badges[index] != "40")
+            })
+            .collect();
         // Open the palette once for the whole render pass.
         let _scope = theme::enter(self.choice.palette());
         let t = theme::tokens();
@@ -350,6 +399,37 @@ impl Gallery {
                     },
                     160.0,
                 ),
+                section("Image + checkerboard"),
+                caption("Decoded RGBA on the transparency chequer. Smooth on the left, pixelated on the right \u{2014} the same 40\u{00D7}30 buffer."),
+                iced::widget::row![
+                    iced::widget::container(checkerboard::behind(image_view(
+                        Rgba::new(frame_w, frame_h, &frames[2].0).unwrap(),
+                        Scaling::Smooth,
+                    )))
+                    .width(Length::Fill)
+                    .height(120),
+                    iced::widget::container(checkerboard::behind(image_view(
+                        Rgba::new(frame_w, frame_h, &frames[2].0).unwrap(),
+                        Scaling::Pixelated,
+                    )))
+                    .width(Length::Fill)
+                    .height(120),
+                ]
+                .spacing(12),
+
+                section("Filmstrip"),
+                caption("An ordered sequence to pick from. Selection and current live with the host; click a frame."),
+                filmstrip(
+                    &strip_items,
+                    |index| FilmstripState {
+                        // Two frames pre-selected so the tinted fill is visible
+                        // alongside the accent outline on the current one.
+                        selected: index == 1 || index == self.strip_current,
+                        current: index == self.strip_current,
+                    },
+                    Message::StripSelected,
+                ),
+
                 section("Context menu (with submenu)"),
                 caption("Open a right-click menu whose \"More…\" row flies out a submenu."),
                 button::secondary("Open context menu", Message::OpenMenu),
