@@ -59,7 +59,7 @@ pub use grid::{
     grid, CellAlign, Grid, GridCell, Metrics as GridMetrics, Selection as GridSelection,
 };
 pub use header::header_row;
-pub use image_view::{image_view, image_view_actual_size, Rgba, Scaling};
+pub use image_view::{image_view, image_view_actual_size, Rgba, Scaling, Texture};
 pub use input::text_field;
 pub use menu::{menu_bar, menu_bar_with_trailing, Item as MenuItem, Menu};
 pub use modal::{modal, modal_sized};

@@ -12,7 +12,7 @@ use iced::{Border, Element, Length, Padding};
 
 use crate::theme::tokens;
 use crate::widgets::checkerboard;
-use crate::widgets::image_view::{self, Rgba, Scaling};
+use crate::widgets::image_view::{self, Scaling, Texture};
 
 /// Height of the image area. The width follows from each item's aspect ratio.
 pub const DEFAULT_THUMBNAIL_HEIGHT: f32 = 72.0;
@@ -27,10 +27,14 @@ const BADGE_SIZE: f32 = 10.0;
 
 /// One entry in the strip.
 ///
-/// Borrowed pixels plus two short strings: deliberately the kit's own shape, not
-/// the caller's domain type.
+/// A borrowed texture plus two short strings: deliberately the kit's own shape,
+/// not the caller's domain type.
+///
+/// The texture is borrowed rather than built here because a strip rebuilds on
+/// every redraw, and uploading every thumbnail each time is what makes them
+/// flicker or vanish. See [`Texture`].
 pub struct Item<'a> {
-    pub image: Rgba<'a>,
+    pub image: &'a Texture,
     /// Shown at the lower left — usually an index.
     pub caption: &'a str,
     /// Shown at the lower right, tinted. Usually a duration or a size.
@@ -41,7 +45,7 @@ pub struct Item<'a> {
 }
 
 impl<'a> Item<'a> {
-    pub fn new(image: Rgba<'a>, caption: &'a str) -> Self {
+    pub fn new(image: &'a Texture, caption: &'a str) -> Self {
         Self {
             image,
             caption,
@@ -198,10 +202,10 @@ pub fn filmstrip_with<'a, M: 'a + Clone>(
 ///
 /// Public because a caller sizing a drop indicator or an insertion marker needs
 /// the same number, and re-deriving it is how the two drift apart.
-pub fn thumbnail_width(image: Rgba<'_>, height: f32) -> f32 {
-    if image.height == 0 || image.width == 0 {
+pub fn thumbnail_width(image: &Texture, height: f32) -> f32 {
+    if image.height() == 0 || image.width() == 0 {
         return height;
     }
-    let ratio = image.width as f32 / image.height as f32;
+    let ratio = image.width() as f32 / image.height() as f32;
     (height * ratio).clamp(MIN_THUMBNAIL_WIDTH, MAX_THUMBNAIL_WIDTH)
 }

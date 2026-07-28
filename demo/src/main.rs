@@ -17,7 +17,7 @@ use rime::widgets::{
     grid, header_row, image_view, labeled, line_chart, pill, player, rename_bar, section,
     secure_input, shortcut_row, slider, stat, text_field, title_strip, tooltip, window_shell,
     BitBand, CellAlign, FilmstripItem, FilmstripState, GridCell, GridSelection, LineChart,
-    MenuItem, Readout, Rgba, Scaling, SecretHandle, Series, Suggestion, TooltipPosition,
+    MenuItem, Readout, Rgba, Scaling, SecretHandle, Series, Suggestion, Texture, TooltipPosition,
     TransportControls,
 };
 
@@ -73,6 +73,9 @@ struct Gallery {
     // The transport is stateless, so playing and position live here.
     playing: bool,
     progress: f32,
+    // Uploaded once. Building these in `view` would re-upload every frame on
+    // every redraw, which is exactly what Texture's docs warn about.
+    frames: Vec<Texture>,
     shot: Option<shot::Shot>,
 }
 
@@ -117,6 +120,10 @@ impl Gallery {
             // tinted fill landing on different cells.
             strip_current: 2,
             progress: 0.35,
+            frames: demo_frames()
+                .iter()
+                .map(|(pixels, w, h)| Texture::new(Rgba::new(*w, *h, pixels).expect("sized")))
+                .collect(),
             ..Self::default()
         };
         // Pre-fill the secure input so its mask bullets show on launch.
@@ -222,16 +229,14 @@ impl Gallery {
     }
 
     fn view(&self) -> Element<'_, Message> {
-        // Owned here so the borrowed `Rgba` views below outlive the body.
-        let frames = demo_frames();
-        let (frame_w, frame_h) = (frames[0].1, frames[0].2);
+        let frames = &self.frames;
         let strip_captions: Vec<String> = (1..=frames.len()).map(|n| n.to_string()).collect();
         let strip_badges = ["40", "40", "200", "40", "120"];
         let strip_items: Vec<FilmstripItem<'_>> = frames
             .iter()
             .enumerate()
-            .map(|(index, (pixels, w, h))| {
-                FilmstripItem::new(Rgba::new(*w, *h, pixels).unwrap(), &strip_captions[index])
+            .map(|(index, texture)| {
+                FilmstripItem::new(texture, &strip_captions[index])
                     .badge(strip_badges[index])
                     // The held frames read as an advisory, exercising the warn tint.
                     .warn(strip_badges[index] != "40")
@@ -415,16 +420,10 @@ impl Gallery {
                 section("Image + checkerboard"),
                 caption("Decoded RGBA on the transparency chequer. Smooth on the left, pixelated on the right \u{2014} the same 40\u{00D7}30 buffer."),
                 iced::widget::row![
-                    iced::widget::container(checkerboard::behind(image_view(
-                        Rgba::new(frame_w, frame_h, &frames[2].0).unwrap(),
-                        Scaling::Smooth,
-                    )))
+                    iced::widget::container(checkerboard::behind(image_view(&frames[2], Scaling::Smooth)))
                     .width(Length::Fill)
                     .height(120),
-                    iced::widget::container(checkerboard::behind(image_view(
-                        Rgba::new(frame_w, frame_h, &frames[2].0).unwrap(),
-                        Scaling::Pixelated,
-                    )))
+                    iced::widget::container(checkerboard::behind(image_view(&frames[2], Scaling::Pixelated)))
                     .width(Length::Fill)
                     .height(120),
                 ]
@@ -433,10 +432,7 @@ impl Gallery {
                 section("Player"),
                 caption("A transport over any content: play/pause, stepping, a seek bar, and time details."),
                 iced::widget::container(player(
-                    checkerboard::behind(image_view(
-                        Rgba::new(frame_w, frame_h, &frames[1].0).unwrap(),
-                        Scaling::Smooth,
-                    )),
+                    checkerboard::behind(image_view(&frames[1], Scaling::Smooth)),
                     self.playing,
                     self.progress,
                     Readout::new("2 / 5", "160 ms", "480 ms").detail("~12.5 fps"),

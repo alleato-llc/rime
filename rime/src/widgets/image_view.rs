@@ -55,48 +55,114 @@ impl<'a> Rgba<'a> {
     }
 }
 
+/// Pixels handed to the renderer once, ready to draw on every redraw after.
+///
+/// Build one when the pixels change, hold it in your state, and pass it to
+/// [`image_view`]. That is not an optimisation — it is what makes the image
+/// appear at all. `iced`'s `Handle::from_rgba` mints a *fresh* handle id on
+/// every call, so constructing one inside `view` re-uploads the whole buffer on
+/// every redraw. Past a few hundred kilobytes the atlas churns faster than it
+/// can serve and the image intermittently draws as nothing — consistently
+/// enough that small thumbnails look fine while a full-size preview stays
+/// blank.
+///
+/// Cloning is cheap: the handle is reference counted, so clones share the one
+/// upload.
+#[derive(Debug, Clone)]
+pub struct Texture {
+    handle: Handle,
+    width: u32,
+    height: u32,
+}
+
+impl Texture {
+    /// Copies `source` into a handle. Do this when the pixels change, not when
+    /// the view is built.
+    pub fn new(source: Rgba<'_>) -> Self {
+        Self {
+            handle: Handle::from_rgba(source.width, source.height, source.pixels.to_vec()),
+            width: source.width,
+            height: source.height,
+        }
+    }
+
+    pub fn width(&self) -> u32 {
+        self.width
+    }
+
+    pub fn height(&self) -> u32 {
+        self.height
+    }
+}
+
 /// An image scaled to fit its bounds, preserving aspect ratio.
 ///
 /// # Compared to raw iced
 ///
 /// ```ignore
 /// // raw iced
-/// image(Handle::from_rgba(w, h, pixels.to_vec()))
+/// image(handle.clone())
 ///     .filter_method(FilterMethod::Nearest)
 ///     .content_fit(ContentFit::Contain)
 ///     .width(Length::Fill)
 ///     .height(Length::Fill)
 ///
 /// // rime
-/// image_view(pixels, Scaling::Pixelated)
+/// image_view(&texture, Scaling::Pixelated)
 /// ```
-pub fn image_view<'a, M: 'a>(source: Rgba<'_>, scaling: Scaling) -> Element<'a, M> {
-    // from_rgba takes ownership, so the copy happens here regardless of the
-    // borrowed input. Keeping the argument borrowed at least lets callers hold
-    // their buffer however they like.
-    image_widget::Image::new(Handle::from_rgba(
-        source.width,
-        source.height,
-        source.pixels.to_vec(),
-    ))
-    .filter_method(scaling.filter())
-    .content_fit(ContentFit::Contain)
-    .width(Length::Fill)
-    .height(Length::Fill)
-    .into()
+pub fn image_view<'a, M: 'a>(texture: &Texture, scaling: Scaling) -> Element<'a, M> {
+    image_widget::Image::new(texture.handle.clone())
+        .filter_method(scaling.filter())
+        .content_fit(ContentFit::Contain)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into()
 }
 
 /// The same image at exactly 1:1 pixel scale, cropped by its container rather
 /// than scaled to fit.
-pub fn image_view_actual_size<'a, M: 'a>(source: Rgba<'_>, scaling: Scaling) -> Element<'a, M> {
-    image_widget::Image::new(Handle::from_rgba(
-        source.width,
-        source.height,
-        source.pixels.to_vec(),
-    ))
-    .filter_method(scaling.filter())
-    .content_fit(ContentFit::None)
-    .width(Length::Fixed(source.width as f32))
-    .height(Length::Fixed(source.height as f32))
-    .into()
+pub fn image_view_actual_size<'a, M: 'a>(texture: &Texture, scaling: Scaling) -> Element<'a, M> {
+    image_widget::Image::new(texture.handle.clone())
+        .filter_method(scaling.filter())
+        .content_fit(ContentFit::None)
+        .width(Length::Fixed(texture.width as f32))
+        .height(Length::Fixed(texture.height as f32))
+        .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pixels() -> Vec<u8> {
+        vec![255; 4 * 4 * 4]
+    }
+
+    /// The whole point of [`Texture`]: keeping one and reusing it keeps the
+    /// renderer's identity stable, so the image is uploaded once.
+    #[test]
+    fn clones_share_one_upload() {
+        let px = pixels();
+        let texture = Texture::new(Rgba::new(4, 4, &px).unwrap());
+        assert_eq!(texture.handle.id(), texture.clone().handle.id());
+    }
+
+    /// The failure mode this type exists to prevent: rebuilding per redraw mints
+    /// a new id every time, so the renderer re-uploads and can fail to draw at
+    /// all. If this ever starts passing, `image_view` is safe to call with a
+    /// freshly built texture and this whole type can go.
+    #[test]
+    fn rebuilding_the_same_pixels_does_not_reuse_the_upload() {
+        let px = pixels();
+        let a = Texture::new(Rgba::new(4, 4, &px).unwrap());
+        let b = Texture::new(Rgba::new(4, 4, &px).unwrap());
+        assert_ne!(a.handle.id(), b.handle.id());
+    }
+
+    #[test]
+    fn reports_its_dimensions() {
+        let px = pixels();
+        let texture = Texture::new(Rgba::new(4, 4, &px).unwrap());
+        assert_eq!((texture.width(), texture.height()), (4, 4));
+    }
 }
