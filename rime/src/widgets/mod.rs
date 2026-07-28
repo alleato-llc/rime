@@ -42,6 +42,7 @@ pub mod table;
 mod tabs;
 mod toggle;
 mod tooltip;
+pub mod transport;
 
 pub use autocomplete::{autocomplete_field, suggestion_list, Suggestion};
 pub use banner::banner;
@@ -79,3 +80,4 @@ pub use table::{table, ColumnWidth, Table, TableColumn, TableMetrics};
 pub use tabs::{reorder_slice, tabs, Reorder, Tab, TabBarStyle, TAB_BAR_HEIGHT};
 pub use toggle::toggle;
 pub use tooltip::{tooltip, Position as TooltipPosition};
+pub use transport::{player, transport, Controls as TransportControls, Readout};

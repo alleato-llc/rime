@@ -14,10 +14,11 @@ use iced::{Element, Length, Point, Theme, Vector};
 use rime::theme::{self, ThemeChoice};
 use rime::widgets::{
     autocomplete_field, bit_grid, button, caption, card, checkerboard, context_menu, filmstrip,
-    grid, header_row, image_view, labeled, line_chart, pill, rename_bar, section, secure_input,
-    shortcut_row, slider, stat, text_field, title_strip, tooltip, window_shell, BitBand, CellAlign,
-    FilmstripItem, FilmstripState, GridCell, GridSelection, LineChart, MenuItem, Rgba, Scaling,
-    SecretHandle, Series, Suggestion, TooltipPosition,
+    grid, header_row, image_view, labeled, line_chart, pill, player, rename_bar, section,
+    secure_input, shortcut_row, slider, stat, text_field, title_strip, tooltip, window_shell,
+    BitBand, CellAlign, FilmstripItem, FilmstripState, GridCell, GridSelection, LineChart,
+    MenuItem, Readout, Rgba, Scaling, SecretHandle, Series, Suggestion, TooltipPosition,
+    TransportControls,
 };
 
 // The demo grid's logical size — big enough to show virtualization + scroll.
@@ -69,6 +70,9 @@ struct Gallery {
     submenu_expanded: bool,
     // The filmstrip is stateless, so which frame is current lives here.
     strip_current: usize,
+    // The transport is stateless, so playing and position live here.
+    playing: bool,
+    progress: f32,
     shot: Option<shot::Shot>,
 }
 
@@ -112,6 +116,7 @@ impl Gallery {
             // Not the first frame, so the strip shows the accent outline and the
             // tinted fill landing on different cells.
             strip_current: 2,
+            progress: 0.35,
             ..Self::default()
         };
         // Pre-fill the secure input so its mask bullets show on launch.
@@ -138,6 +143,9 @@ enum Message {
     ExpandSubmenu(bool),
     MenuPick,
     StripSelected(usize),
+    PlayPause,
+    Seek(f32),
+    Step(i32),
     Shot(shot::Event),
     Noop,
 }
@@ -183,6 +191,11 @@ impl Gallery {
             }
             Message::ExpandSubmenu(open) => self.submenu_expanded = open,
             Message::StripSelected(index) => self.strip_current = index,
+            Message::PlayPause => self.playing = !self.playing,
+            Message::Seek(value) => self.progress = value,
+            Message::Step(delta) => {
+                self.progress = (self.progress + delta as f32 * 0.2).clamp(0.0, 1.0)
+            }
             Message::MenuPick => {
                 self.menu_open = false;
                 self.submenu_expanded = false;
@@ -416,6 +429,21 @@ impl Gallery {
                     .height(120),
                 ]
                 .spacing(12),
+
+                section("Player"),
+                caption("A transport over any content: play/pause, stepping, a seek bar, and time details."),
+                iced::widget::container(player(
+                    checkerboard::behind(image_view(
+                        Rgba::new(frame_w, frame_h, &frames[1].0).unwrap(),
+                        Scaling::Smooth,
+                    )),
+                    self.playing,
+                    self.progress,
+                    Readout::new("2 / 5", "160 ms", "480 ms").detail("~12.5 fps"),
+                    TransportControls::new(Message::PlayPause, Message::Step(-1), Message::Step(1))
+                        .seekable(Message::Seek),
+                ))
+                .height(220),
 
                 section("Filmstrip"),
                 caption("An ordered sequence to pick from. Selection and current live with the host; click a frame."),
