@@ -114,11 +114,13 @@ pub fn filmstrip_with<'a, M: 'a + Clone>(
     let p = tokens();
 
     if items.is_empty() {
+        // center_y sets the height as well as the alignment, so it has to carry
+        // the fixed height itself. Length::Fill here resolves against the
+        // unbounded height a scrollable offers, and the empty strip then takes
+        // its whole parent down with it.
         return container(text("No items").size(CAPTION_SIZE + 2.0).color(p.muted))
-            .width(Length::Fill)
-            .height(Length::Fixed(thumbnail_height + 34.0))
             .center_x(Length::Fill)
-            .center_y(Length::Fill)
+            .center_y(Length::Fixed(thumbnail_height + 34.0))
             .into();
     }
 
