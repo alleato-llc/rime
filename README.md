@@ -198,6 +198,25 @@ cargo run -p rime-demo
 - `settings` — a left-rail section shell apps fill with their own controls,
   with an optional pinned footer slot
 
+### Media & playback
+
+- `image_view` / `image_view_actual_size` — decoded RGBA on screen, scaled to
+  fit or at 1:1, with `Scaling` forcing the smooth-vs-pixelated choice iced
+  gets wrong half the time. Both take a **`Texture`**: build one when the
+  pixels change and keep it in your state. That is not an optimisation —
+  iced's `Handle::from_rgba` mints a fresh id on every call, so building one
+  inside `view` re-uploads the whole buffer on every redraw and, past a few
+  hundred kilobytes, the image intermittently draws as nothing
+- `checkerboard` / `checkerboard::behind` — the transparency chequer, so a
+  transparent region and an opaque white one stop looking identical
+- `filmstrip` — horizontal strip of selectable thumbnails with captions and
+  badges, for any ordered sequence the user picks from: frames, pages, takes.
+  Selection and order stay with the caller
+- `transport` / `player` — play/pause, stepping, a seek bar and a time readout,
+  either on their own or stacked under a content slot. The readout takes
+  pre-formatted strings, because only the caller knows whether a position is a
+  frame index, a timecode, or a byte offset
+
 ### Data & feedback
 
 - `stat` — big number over a muted caption

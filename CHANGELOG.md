@@ -7,6 +7,20 @@ so current work lives under **Unreleased**.
 ## [Unreleased]
 
 ### Added
+- **`transport` / `player` widgets** (`transport` module) — playback controls
+  over any content: play/pause, stepping, an optional seek bar, and a time
+  readout. `transport` is the bar alone; `player` stacks it under a content
+  slot, so it works for an image, a canvas, a waveform, or a terminal
+  recording. Stateless like the rest of the kit — whether "playing" means a
+  timer, a thread, or a subscription is the caller's business. Three decisions
+  worth knowing: the readout takes **pre-formatted strings** rather than
+  numbers, because only the caller knows whether a position is a frame index, a
+  timecode, or a byte offset; the button label is the **action**, not the state,
+  so a paused player offers *Play*; and seeking is **optional**, because a
+  timeline with nothing to seek through should get a plain progress rail rather
+  than a draggable one. The seek slider sets `.step(0.001)` explicitly — iced's
+  default step of 1.0 would snap a `0..=1` range to its endpoints. Shown in the
+  demo ("Player").
 - **`context_menu` submenu flyouts** — a `context_menu` now renders an
   expanded `Item::submenu`'s flyout to the right of its parent row, exactly as
   `menu_bar` already did (previously only the submenu *row* drew; its nested
@@ -77,6 +91,16 @@ so current work lives under **Unreleased**.
   nested inside a bordered pane, rather than reading as a second raised bar).
 
 ### Fixed
+- **`filmstrip` with no items no longer collapses its whole parent** — the empty
+  branch called `.height(Length::Fixed(..))` and then `.center_y(Length::Fill)`,
+  and `center_y` sets height as well as alignment, so the `Fill` won. Inside a
+  `scrollable`, where the vertical limit is unbounded, that resolved to a
+  degenerate height and the empty strip took its entire parent subtree down with
+  it — nothing in that column drew at all. Found in Moving Pictures Studio,
+  where a new project starts with no frames: the whole editing side of the
+  window rendered blank and only the inspector appeared. With frames present
+  everything laid out fine, which is what made it look like an app bug rather
+  than a widget one.
 - **`toggle` was invisible on light themes.** The off-state track (`hairline`)
   and the knob (`bg`) sat on a `surface` panel in near-identical tones —
   on Solarized Light the switch read as a faint dot, if anything (a real
@@ -85,6 +109,24 @@ so current work lives under **Unreleased**.
   theme without changing the dark-theme look.
 
 ### Changed
+- **`image_view` takes a `Texture` instead of borrowed pixels** *(breaking)* —
+  and so does `filmstrip::Item`. iced's `Handle::from_rgba` calls `Id::unique()`,
+  so every call mints a new handle id; `image_view` built one inside `view`,
+  which runs on every redraw. Each repaint therefore copied the whole buffer and
+  forced a fresh atlas upload — for the preview *and* every thumbnail in a
+  filmstrip at once. Past a few hundred kilobytes the atlas churns faster than
+  it can serve and the image intermittently draws as **nothing**; because iced
+  only repaints on events, losing that race on the first paint leaves the window
+  blank until something else happens to trigger a redraw. Measured in Moving
+  Pictures Studio: a 1600×1200 animation drew on 2 of 5 launches, and at
+  2732×4096 it never drew at all, while the 32×24 fixtures every earlier
+  screenshot used were small enough to always win. `Texture::new` does the
+  upload once; hold it in your state and pass it in. Migration: replace
+  `image_view(Rgba::new(w, h, px).unwrap(), scaling)` with a `Texture::new(…)`
+  kept in your model and `image_view(&texture, scaling)`; `thumbnail_width` now
+  takes `&Texture` too. Two tests pin the invariant, including one asserting
+  that rebuilding does *not* reuse the upload — if that ever fails, iced started
+  caching by content and the type can go.
 - **`table` gained a right-click hook.** A new `on_right_click(usize) -> M`
   callback fires on right-click of a row, mirroring `tabs`'s
   `on_tab_right_press`, so a host can anchor a per-row context menu (tty's
