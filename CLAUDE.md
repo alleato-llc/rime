@@ -73,7 +73,7 @@ version.
 ```sh
 cargo fmt --all
 cargo clippy --all-targets -- -D warnings   # must be clean
-cargo test                                  # must be green
+cargo test                                  # must be green (includes the golden images)
 cargo run -p rime-demo                       # the only real visual check
 ```
 
@@ -83,6 +83,26 @@ component must appear there, and must re-color correctly when the theme is toggl
 (proof no hardcoded color leaked). `RIME_DEMO_SHOT=<path> cargo run -p rime-demo`
 captures it to a PNG without a display for mechanical regression diffing, but
 doesn't replace looking at it.
+
+## Golden images
+
+`demo/src/golden_tests.rs` renders the whole gallery headlessly in three
+themes and compares it, pixel for pixel, with `demo/golden/*.png`. It is what
+catches an unintended change to how a component looks. When it fails it writes
+`<name>.actual.png` beside the golden and reports how many pixels differ and
+where: **look at that image**. If the change is what you meant, accept it and
+commit the new goldens with the change that caused them:
+
+```sh
+RIME_UPDATE_GOLDENS=1 cargo test -p rime-demo
+```
+
+It runs on macOS only (a few gallery glyphs fall back to system fonts) and on
+iced's software renderer, which does not paint `canvas` content faithfully, so
+the chart and the transparency chequer are not really covered. It takes about
+13 seconds; the workspace `Cargo.toml` optimizes the rasterizing crates so it
+is not a minute. A new component must still be added to the gallery, and now
+that also means regenerating the goldens.
 
 ## Conventions
 
@@ -112,14 +132,12 @@ doesn't replace looking at it.
 
 ## Gotchas
 
-- **No headless *judgment* check** — build + clippy + `cargo test` cover the
-  layers under the pixels, but confirming a component actually *looks* right
-  (and re-colors correctly on theme toggle) needs a human looking at
-  `cargo run -p rime-demo`. `demo/src/shot.rs` can capture the demo to a PNG
-  headlessly (`RIME_DEMO_SHOT=<path> cargo run -p rime-demo`, via iced's own
-  wgpu texture readback — no display or screen-recording permission needed)
-  for regression diffing, but that's a mechanical capture, not a substitute
-  for eyes on the render.
+- **Golden images pin the look; they do not judge it.** The golden test says
+  "this changed", not "this is right". Accepting a new golden is the moment a
+  human has to look, at the `.actual.png` or at `cargo run -p rime-demo` (and
+  for `canvas` widgets only the latter shows the truth). `demo/src/shot.rs`
+  (`RIME_DEMO_SHOT=<path> cargo run -p rime-demo`) still captures the real
+  GPU render of the window, for reviewing exactly what a user sees.
 - **Content taller than the window needs `scrollable`.** Without one, iced
   doesn't just let a `Length::Shrink` column overflow past the window edge —
   past some height it silently stops rendering the remaining children. See

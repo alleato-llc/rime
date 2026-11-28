@@ -7,6 +7,16 @@ so current work lives under **Unreleased**.
 ## [Unreleased]
 
 ### Added
+- **Golden-image tests of the gallery** (`demo/src/golden_tests.rs`,
+  `demo/golden/`): the whole demo rendered headlessly in macOS Light, macOS
+  Dark and Dracula, and compared pixel for pixel with committed images. A
+  mismatch writes the actual render beside the golden and reports how many
+  pixels differ and where; `RIME_UPDATE_GOLDENS=1 cargo test -p rime-demo`
+  accepts a new look. It also fails if the gallery outgrows the render, so a
+  section added below the fold cannot go untested. macOS only, and on the
+  software renderer, which does not paint `canvas` content faithfully (the
+  chart and the chequer are the known gap). The workspace optimizes the
+  rasterizing crates in the dev profile so the test takes seconds.
 - **`MACOS_LIGHT` / `MACOS_DARK` palettes** ("macOS Light", "macOS Dark" in
   `builtin_themes()`): Apple's system colors, for an app that should sit
   beside native windows. The light palette's `success` / `warn` / `danger` are

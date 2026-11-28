@@ -9,3 +9,24 @@ members = ["rime", "demo"]
 # image-without-codecs, not image: image_view takes already-decoded RGBA, so
 # the file-format decoders would be dead weight in every downstream binary.
 iced = { version = "0.14", features = ["canvas", "advanced", "image-without-codecs"] }
+
+# The golden-image test (demo/src/golden_tests.rs) renders the whole gallery
+# in software. Unoptimized, that rasterizing and PNG coding takes most of a
+# minute; optimizing just the crates that do it brings it to seconds without
+# slowing ordinary rebuilds of the kit itself.
+[profile.dev.package.tiny-skia]
+opt-level = 3
+[profile.dev.package.tiny-skia-path]
+opt-level = 3
+[profile.dev.package.png]
+opt-level = 3
+[profile.dev.package.fdeflate]
+opt-level = 3
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+[profile.dev.package.cosmic-text]
+opt-level = 3
+[profile.dev.package.swash]
+opt-level = 3
+[profile.dev.package.zeno]
+opt-level = 3

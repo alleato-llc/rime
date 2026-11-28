@@ -589,6 +589,12 @@ impl Gallery {
     }
 }
 
+// The gallery is rime's visual test; this pins what it looks like. Sibling
+// file, per the kit's no-inline-test-modules rule.
+#[cfg(test)]
+#[path = "golden_tests.rs"]
+mod golden_tests;
+
 fn main() -> iced::Result {
     iced::application(Gallery::new, Gallery::update, Gallery::view)
         .title("rime gallery")

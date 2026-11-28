@@ -9,3 +9,7 @@ description = "Showcase app exercising every rime component (cargo run -p rime-d
 rime = { path = "../rime" }
 iced = { workspace = true }
 png = "0.17"
+
+[dev-dependencies]
+# Headless rendering of the gallery for the golden-image test.
+iced_test = "0.14"
