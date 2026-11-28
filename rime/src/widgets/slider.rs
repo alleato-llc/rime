@@ -6,7 +6,7 @@
 use std::ops::RangeInclusive;
 
 use iced::widget::{row, slider as islider, text};
-use iced::{Alignment, Element, Length};
+use iced::{Alignment, Border, Color, Element, Length};
 
 use crate::theme::tokens;
 
@@ -41,12 +41,39 @@ where
                 .width(Length::Fixed(170.0)),
         );
     }
-    r.push(islider(range, value, on_change).step(step))
-        .push(
-            text(readout.into())
-                .size(12)
-                .color(p.muted)
-                .width(Length::Fixed(48.0)),
-        )
-        .into()
+    // A thin rail, accent up to the handle and neutral after it, under a white
+    // knob with a hairline edge: the knob stays visible on the accent and on
+    // the rail in every theme.
+    let style = move |_theme: &iced::Theme, _status| islider::Style {
+        rail: islider::Rail {
+            backgrounds: (p.accent.into(), p.fill(2.2).into()),
+            width: 4.0,
+            border: Border {
+                radius: 2.0.into(),
+                ..Border::default()
+            },
+        },
+        handle: islider::Handle {
+            shape: islider::HandleShape::Circle { radius: 9.0 },
+            background: Color::WHITE.into(),
+            border_width: 1.0,
+            border_color: if p.is_dark() {
+                Color::TRANSPARENT
+            } else {
+                p.hairline
+            },
+        },
+    };
+    r.push(
+        islider::Slider::new(range, value, on_change)
+            .step(step)
+            .style(style),
+    )
+    .push(
+        text(readout.into())
+            .size(12)
+            .color(p.muted)
+            .width(Length::Fixed(48.0)),
+    )
+    .into()
 }

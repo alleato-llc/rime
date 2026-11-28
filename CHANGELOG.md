@@ -7,6 +7,28 @@ so current work lives under **Unreleased**.
 ## [Unreleased]
 
 ### Added
+- **`MACOS_LIGHT` / `MACOS_DARK` palettes** ("macOS Light", "macOS Dark" in
+  `builtin_themes()`): Apple's system colors, for an app that should sit
+  beside native windows. The light palette's `success` / `warn` / `danger` are
+  darkened from the vivid system colors, since rime uses those tokens for text
+  as well as fills; a test holds them to 4.5:1 on `surface`.
+- **`Palette::surface_theme`**: an alternative to `iced_theme` for hosts whose
+  inputs sit inside cards. iced fills a text input with its *background* slot
+  and outlines it with a derived shade; this maps the slot to `surface` and
+  the outline to `hairline`, giving bordered fields and dropdowns instead of
+  gray wells. The host paints the window with `bg` itself. `iced_theme` is
+  unchanged.
+- **`button::bordered`**: a `surface` + `hairline` + `ink` button drawn from
+  the palette (SwiftUI's `.bordered`). `path_field`'s browse button uses it.
+- **`segmented`, `path_field` and `meter` widgets**, promoted on their second
+  consumer (dorado's GUI kit carried private versions of the first two;
+  katydid's GUI needed all three). `segmented` is a joined row of exclusive
+  choices, generic over the value each carries. `path_field` is a path input
+  with a browse button that only emits a message: rime does no I/O, so the host
+  opens its own dialog. `meter` is a labelled used-of-budget bar; it takes the
+  fill color as an argument because only the caller knows where "nearly full"
+  starts for its quantity. Shown in the demo ("Segmented", "Path field",
+  "Meter").
 - **`transport` / `player` widgets** (`transport` module) — playback controls
   over any content: play/pause, stepping, an optional seek bar, and a time
   readout. `transport` is the bar alone; `player` stacks it under a content
@@ -109,6 +131,49 @@ so current work lives under **Unreleased**.
   theme without changing the dark-theme look.
 
 ### Changed
+- **Every icon is now horizontally centred in its box.** The icon font's
+  left side bearings were all zero while the outlines started 80 to 330 units
+  in, and the renderer honours the bearing, so each glyph drew left of centre
+  by up to a third of its size (about 3px for a 13px chevron). The bearings
+  now match the outlines. Icon buttons shift right by a pixel or two.
+- **Controls restyled toward native (AppKit / SwiftUI) shapes, in every
+  theme.** All still draw from the nine tokens, through two new `Palette`
+  helpers: `fill(weight)`, a quiet neutral step from `surface`, and `raised()`,
+  the fill of a control lifted off `surface` (on a dark palette, `surface`
+  lightened, since a shadow cannot show there).
+  - `segmented`: the lit segment is a raised neutral lozenge on a recessed
+    track, not an accent fill.
+  - `toggle`: a filled capsule (accent on, neutral gray off) with a white
+    knob; the outlines are gone.
+  - `stepper`: the value, then one joined `− | +` capsule. **The value moved**
+    from between the buttons to their left.
+  - `slider`: a thin accent rail with a white round knob.
+  - `select`: a popup button, with an accent cap holding white up/down
+    chevrons at its right edge (new glyphs `CHEVRONS_UP_DOWN`, `CHEVRON_UP`,
+    `CHEVRON_DOWN` in the icon font, so a host must load
+    `icons::FONT_BYTES`). **API change:** a pick list can only draw one glyph
+    as its handle, so `select` now returns a `Select` builder (the list plus
+    the cap stacked over it) instead of a bare `PickList`. It converts into an
+    `Element` and keeps `.width()`, `.placeholder()` and `.text_size()`; any
+    other `PickList` method chained on it no longer compiles.
+  - `button::secondary`: a quiet `fill` with an `ink` label, replacing the
+    mid-gray iced derived. `button::bordered` uses `raised()`.
+  - `card`: on dark palettes, a brighter edge and a deeper shadow for
+    elevation.
+  - `surface_theme`: inputs and dropdowns use `raised()`.
+  `toggle`, `stepper` and `select` are now in the demo, which they had been
+  missing from.
+- **`theme::on_fill`** picks a white or near-black label for a filled shape,
+  by luminance, so saturated fills such as system blue take white as native
+  buttons do. `surface_theme` uses it for primary / danger / success button
+  labels, `segmented` for its lit segment, and `pill` for its label. **`pill`
+  is a visible change in every theme**: it was always white, which was
+  unreadable on bright fills (Dracula's green, macOS Dark's green).
+- The demo accepts `RIME_DEMO_THEME`, `RIME_DEMO_SURFACE` and
+  `RIME_DEMO_SHOT_SIZE` so any catalog theme can be captured for review.
+- `color_field` and `transport` spell their slider steps as `f32` literals;
+  the untyped ones tripped rustc's `float_literal_f32_fallback` lint, which
+  failed the clippy gate on current toolchains.
 - **`image_view` takes a `Texture` instead of borrowed pixels** *(breaking)* —
   and so does `filmstrip::Item`. iced's `Handle::from_rgba` calls `Id::unique()`,
   so every call mints a new handle id; `image_view` built one inside `view`,

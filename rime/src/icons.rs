@@ -39,6 +39,9 @@ pub mod glyph {
     pub const MENU: char = '\u{e115}'; // menu
     pub const CHEVRON_LEFT: char = '\u{e06e}'; // chevron-left
     pub const CHEVRON_RIGHT: char = '\u{e06f}'; // chevron-right
+    pub const CHEVRON_DOWN: char = '\u{e06d}'; // chevron-down
+    pub const CHEVRON_UP: char = '\u{e070}'; // chevron-up
+    pub const CHEVRONS_UP_DOWN: char = '\u{e211}'; // chevrons-up-down
     pub const FUNCTION: char = '\u{e22d}'; // square-function
     pub const VARIABLE: char = '\u{e473}'; // variable
     pub const COPY: char = '\u{e09e}'; // copy

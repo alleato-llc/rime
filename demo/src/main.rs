@@ -14,11 +14,11 @@ use iced::{Element, Length, Point, Theme, Vector};
 use rime::theme::{self, ThemeChoice};
 use rime::widgets::{
     autocomplete_field, bit_grid, button, caption, card, checkerboard, context_menu, filmstrip,
-    grid, header_row, image_view, labeled, line_chart, pill, player, rename_bar, section,
-    secure_input, shortcut_row, slider, stat, text_field, title_strip, tooltip, window_shell,
-    BitBand, CellAlign, FilmstripItem, FilmstripState, GridCell, GridSelection, LineChart,
-    MenuItem, Readout, Rgba, Scaling, SecretHandle, Series, Suggestion, Texture, TooltipPosition,
-    TransportControls,
+    grid, header_row, image_view, labeled, line_chart, meter, path_field, pill, player, rename_bar,
+    section, secure_input, segmented, select, shortcut_row, slider, stat, stepper, text_field,
+    title_strip, toggle, tooltip, window_shell, BitBand, CellAlign, FilmstripItem, FilmstripState,
+    GridCell, GridSelection, LineChart, MenuItem, Readout, Rgba, Scaling, SecretHandle, Series,
+    Suggestion, Texture, TooltipPosition, TransportControls,
 };
 
 // The demo grid's logical size — big enough to show virtualization + scroll.
@@ -54,7 +54,22 @@ fn completions(prefix: &str) -> Vec<Suggestion> {
 #[derive(Default)]
 struct Gallery {
     choice: ThemeChoice,
+    /// A catalog theme named by `RIME_DEMO_THEME`, overriding the dark/light
+    /// toggle so any built-in palette can be reviewed (see `shot.rs`).
+    named: Option<(&'static str, theme::Palette)>,
+    /// `RIME_DEMO_SURFACE`: build the iced theme with `surface_theme`.
+    on_surface: bool,
     name: String,
+    /// Which segment of the segmented control is lit.
+    segment: usize,
+    /// The path field's text.
+    path: String,
+    /// The toggle's state.
+    switch_on: bool,
+    /// The stepper's value.
+    count: i32,
+    /// The dropdown's selection.
+    pick: Option<&'static str>,
     amount: f32,
     grid_offset: Vector,
     grid_selection: Option<GridSelection>,
@@ -116,6 +131,13 @@ impl Gallery {
             menu_open: std::env::var("RIME_DEMO_SHOT_MENU").is_ok(),
             submenu_expanded: std::env::var("RIME_DEMO_SHOT_MENU").is_ok(),
             shot: shot::configure(),
+            named: std::env::var("RIME_DEMO_THEME").ok().and_then(|want| {
+                theme::builtin_themes()
+                    .iter()
+                    .find(|(name, _, _)| *name == want)
+                    .map(|(name, palette, _)| (*name, *palette))
+            }),
+            on_surface: std::env::var_os("RIME_DEMO_SURFACE").is_some(),
             // Not the first frame, so the strip shows the accent outline and the
             // tinted fill landing on different cells.
             strip_current: 2,
@@ -153,6 +175,11 @@ enum Message {
     PlayPause,
     Seek(f32),
     Step(i32),
+    Segment(usize),
+    Path(String),
+    Flip,
+    Count(i32),
+    Pick(&'static str),
     Shot(shot::Event),
     Noop,
 }
@@ -212,6 +239,11 @@ impl Gallery {
                     return shot::handle(shot, event);
                 }
             }
+            Message::Segment(index) => self.segment = index,
+            Message::Path(path) => self.path = path,
+            Message::Flip => self.switch_on = !self.switch_on,
+            Message::Count(count) => self.count = count,
+            Message::Pick(pick) => self.pick = Some(pick),
             Message::Noop => {}
         }
         iced::Task::none()
@@ -225,7 +257,11 @@ impl Gallery {
     }
 
     fn theme(&self) -> Theme {
-        self.choice.theme()
+        match self.named {
+            Some((name, palette)) if self.on_surface => palette.surface_theme(name),
+            Some((name, palette)) => palette.iced_theme(name),
+            None => self.choice.theme(),
+        }
     }
 
     fn view(&self) -> Element<'_, Message> {
@@ -243,7 +279,8 @@ impl Gallery {
             })
             .collect();
         // Open the palette once for the whole render pass.
-        let _scope = theme::enter(self.choice.palette());
+        let palette = self.named.map_or_else(|| self.choice.palette(), |(_, p)| p);
+        let _scope = theme::enter(palette);
         let t = theme::tokens();
 
         let body = card(
@@ -253,6 +290,7 @@ impl Gallery {
                 row![
                     button::primary("Primary", Message::Noop),
                     button::secondary("Secondary", Message::Noop),
+                    button::bordered("Bordered", Message::Noop),
                     button::danger("Danger", Message::Noop),
                     button::ghost("Ghost", Message::Noop),
                 ]
@@ -290,6 +328,47 @@ impl Gallery {
                 .spacing(8),
                 section("Field + input"),
                 labeled("Name", text_field("type here…", &self.name, Message::Name)),
+                section("Segmented"),
+                caption("TWO TO FOUR EXCLUSIVE CHOICES, ALL VISIBLE"),
+                row![segmented(
+                    &[("Lossless", 0), ("Lossy", 1), ("Container", 2)],
+                    self.segment,
+                    Message::Segment,
+                )],
+                section("Toggle, stepper, slider, select"),
+                toggle("Replace existing file", self.switch_on, Message::Flip),
+                toggle("Follow system appearance", !self.switch_on, Message::Flip),
+                stepper(
+                    "Strength",
+                    self.count.to_string(),
+                    Message::Count(self.count - 1),
+                    Message::Count(self.count + 1),
+                ),
+                slider(
+                    "Quality",
+                    0.0..=1.0,
+                    0.7,
+                    "70",
+                    |_| Message::Noop,
+                ),
+                labeled(
+                    "Cipher",
+                    select(
+                        &["AES-256-GCM", "XChaCha20-Poly1305", "Threefish-512"][..],
+                        Some(self.pick.unwrap_or("AES-256-GCM")),
+                        Message::Pick,
+                    ),
+                ),
+                section("Path field"),
+                labeled(
+                    "Cover image",
+                    path_field("photo.png", &self.path, Message::Path, "Browse…", Message::Noop),
+                ),
+                section("Meter"),
+                caption("USED OF A FIXED BUDGET — THE CALLER PICKS THE COLOR"),
+                meter("Capacity", "84 of 28,800 bytes", 0.003, t.accent),
+                meter("Nearly full", "26,100 of 28,800 bytes", 0.906, t.warn),
+                meter("Over", "31,000 of 28,800 bytes (2,200 too many)", 1.08, t.danger),
                 section("Secure input"),
                 caption("MASKED PASSWORD ENTRY — THE SECRET NEVER ENTERS A MESSAGE"),
                 labeled(
@@ -472,7 +551,13 @@ impl Gallery {
             )
             .height(Length::Fill),
         )
-        .height(Length::Fill);
+        .height(Length::Fill)
+        // Paint the window from the palette: `surface_theme` gives iced's own
+        // background slot to the fields, so it cannot be left to the theme.
+        .style(move |_theme| iced::widget::container::Style {
+            background: Some(palette.bg.into()),
+            ..Default::default()
+        });
 
         // The context menu is a full-window overlay; a submenu row flies out
         // to its right when expanded (host-owned state).
@@ -510,6 +595,6 @@ fn main() -> iced::Result {
         .theme(Gallery::theme)
         .subscription(Gallery::subscription)
         .font(rime::icons::FONT_BYTES)
-        .window_size(iced::Size::new(760.0, 640.0))
+        .window_size(shot::window_size().unwrap_or(iced::Size::new(760.0, 640.0)))
         .run()
 }

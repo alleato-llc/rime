@@ -122,3 +122,68 @@ fn persistence_round_trips_and_defaults_to_dark() {
 
     let _ = std::fs::remove_file(&path);
 }
+
+#[test]
+fn on_fill_puts_white_on_deep_fills_and_dark_on_bright_ones() {
+    let white = Color::WHITE;
+    // System blue and a strong red take white, as native buttons do, even
+    // though black has the higher raw contrast on that blue.
+    assert_eq!(on_fill(MACOS_LIGHT.accent), white);
+    assert_eq!(on_fill(MACOS_DARK.accent), white);
+    assert_eq!(on_fill(MACOS_DARK.danger), white);
+    assert_eq!(on_fill(GITHUB.accent), white);
+    assert_eq!(on_fill(Color::BLACK), white);
+    // Bright and pastel fills take dark text.
+    assert_ne!(on_fill(MACOS_DARK.success), white);
+    assert_ne!(on_fill(DRACULA.accent), white);
+    assert_ne!(on_fill(Color::WHITE), white);
+}
+
+#[test]
+fn macos_light_status_colors_are_readable_as_text() {
+    // rime draws these tokens as text on `surface`; hold them to 4.5:1.
+    let lum = |c: Color| {
+        let f = |v: f32| {
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b)
+    };
+    let contrast = |a: Color, b: Color| {
+        let (hi, lo) = if lum(a) > lum(b) {
+            (lum(a), lum(b))
+        } else {
+            (lum(b), lum(a))
+        };
+        (hi + 0.05) / (lo + 0.05)
+    };
+    let p = MACOS_LIGHT;
+    for (name, color) in [
+        ("success", p.success),
+        ("warn", p.warn),
+        ("danger", p.danger),
+        ("muted", p.muted),
+    ] {
+        let ratio = contrast(color, p.surface);
+        assert!(ratio >= 4.5, "{name} is {ratio:.2}:1 on surface");
+    }
+}
+
+#[test]
+fn surface_theme_fields_take_surface_and_hairline() {
+    let p = MACOS_LIGHT;
+    let theme = p.surface_theme("macOS Light");
+    let extended = theme.extended_palette();
+    assert_eq!(extended.background.base.color, p.surface);
+    assert_eq!(extended.background.weak.color, p.surface);
+    assert_eq!(extended.background.strong.color, p.hairline);
+    assert_eq!(extended.primary.base.text, Color::WHITE);
+    // The plain theme is untouched by all of this.
+    assert_eq!(
+        p.iced_theme("x").extended_palette().background.base.color,
+        p.bg
+    );
+}

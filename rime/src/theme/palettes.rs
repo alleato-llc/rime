@@ -31,6 +31,41 @@ pub const GITHUB: Palette = Palette {
     danger: Color::from_rgb(0.812, 0.133, 0.18),    // #cf222e
 };
 
+/// macOS Light — Apple's system colors in the light appearance, for an app
+/// that should sit beside native (AppKit / SwiftUI) windows without standing
+/// out. Window gray behind white content, system blue as the accent.
+///
+/// The three status colors are deliberately *not* the vivid system ones.
+/// rime uses `success` / `warn` / `danger` for text as well as fills, and
+/// vivid systemGreen, systemOrange and systemRed fall between 2:1 and 3.5:1
+/// on white. These start from the darker variants Apple substitutes under
+/// Increase Contrast, with green and orange darkened a little further, so all
+/// three reach 4.5:1 on the white surface (a test holds them to it).
+pub const MACOS_LIGHT: Palette = Palette {
+    bg: Color::from_rgb8(0xec, 0xec, 0xec), // windowBackgroundColor
+    surface: Color::from_rgb8(0xff, 0xff, 0xff), // controlBackgroundColor
+    ink: Color::from_rgb8(0x1d, 0x1d, 0x1f), // labelColor
+    muted: Color::from_rgb8(0x6e, 0x6e, 0x73), // secondaryLabelColor
+    hairline: Color::from_rgb8(0xd1, 0xd1, 0xd6), // separatorColor
+    accent: Color::from_rgb8(0x00, 0x7a, 0xff), // systemBlue
+    success: Color::from_rgb8(0x1e, 0x7f, 0x36), // systemGreen, darkened
+    warn: Color::from_rgb8(0xb2, 0x5f, 0x00), // systemOrange, darkened
+    danger: Color::from_rgb8(0xd7, 0x00, 0x15), // systemRed, accessible
+};
+
+/// macOS Dark — the same system colors in the dark appearance.
+pub const MACOS_DARK: Palette = Palette {
+    bg: Color::from_rgb8(0x1e, 0x1e, 0x1e), // windowBackgroundColor
+    surface: Color::from_rgb8(0x2c, 0x2c, 0x2e), // controlBackgroundColor
+    ink: Color::from_rgb8(0xf5, 0xf5, 0xf7), // labelColor
+    muted: Color::from_rgb8(0x98, 0x98, 0x9d), // secondaryLabelColor
+    hairline: Color::from_rgb8(0x48, 0x48, 0x4a), // separatorColor
+    accent: Color::from_rgb8(0x0a, 0x84, 0xff), // systemBlue
+    success: Color::from_rgb8(0x30, 0xd1, 0x58), // systemGreen
+    warn: Color::from_rgb8(0xff, 0x9f, 0x0a), // systemOrange
+    danger: Color::from_rgb8(0xff, 0x45, 0x3a), // systemRed
+};
+
 /// Nord (dark).
 pub const NORD: Palette = Palette {
     bg: Color::from_rgb8(0x2e, 0x34, 0x40),
@@ -123,5 +158,7 @@ pub fn builtin_themes() -> &'static [(&'static str, Palette, bool)] {
         ("GitHub Light", GITHUB, false),
         ("Neon Nights", NEON_NIGHTS, true),
         ("Phosphor", PHOSPHOR, true),
+        ("macOS Light", MACOS_LIGHT, false),
+        ("macOS Dark", MACOS_DARK, true),
     ]
 }

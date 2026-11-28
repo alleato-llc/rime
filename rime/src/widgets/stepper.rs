@@ -1,13 +1,18 @@
-//! A small `− value +` numeric stepper row. Stateless — the host owns the value
-//! and gets `on_dec` / `on_inc` when the buttons are pressed.
+//! A small numeric stepper row: the value, then a joined `− +` control.
+//! Stateless — the host owns the value and gets `on_dec` / `on_inc` when the
+//! halves are pressed.
 
-use iced::widget::{button, container, row, text};
+use iced::widget::{button, container, row, text, Space};
 use iced::{Border, Element, Length};
 
 use crate::theme::tokens;
 
-/// A `label … [−] value [+]` row. `value` is pre-formatted by the host (e.g.
-/// `"14"` or `"4 spaces"`).
+/// Corner radius of the joined control.
+const RADIUS: f32 = 7.0;
+
+/// A `label … value [− | +]` row. `value` is pre-formatted by the host (e.g.
+/// `"14"` or `"4 spaces"`). The two halves share one capsule with a divider,
+/// so they read as a single control acting on the value beside it.
 pub fn stepper<'a, M: Clone + 'a>(
     label: &str,
     value: impl Into<String>,
@@ -15,28 +20,52 @@ pub fn stepper<'a, M: Clone + 'a>(
     on_inc: M,
 ) -> Element<'a, M> {
     let p = tokens();
-    let btn = |glyph: &str, msg: M| {
+    let half = |glyph: &str, msg: M, left: bool| {
         button(text(glyph.to_string()).size(15).color(p.ink))
             .on_press(msg)
-            .padding([1, 9])
-            .style(move |_, _| button::Style {
-                background: Some(p.surface.into()),
-                text_color: p.ink,
-                border: Border {
-                    color: p.hairline,
-                    width: 1.0,
-                    radius: 6.0.into(),
-                },
-                ..Default::default()
+            .padding([0, 11])
+            .style(move |_, status| {
+                let pressed = matches!(status, button::Status::Hovered | button::Status::Pressed);
+                // Round only the outer corners, so the halves meet flat.
+                let radius = if left {
+                    iced::border::Radius::default().left(RADIUS)
+                } else {
+                    iced::border::Radius::default().right(RADIUS)
+                };
+                button::Style {
+                    background: pressed.then(|| p.fill(2.2).into()),
+                    text_color: p.ink,
+                    border: Border {
+                        radius,
+                        ..Border::default()
+                    },
+                    ..Default::default()
+                }
             })
     };
+    let divider = container(Space::new().width(1).height(14)).style(move |_| container::Style {
+        background: Some(p.fill(3.0).into()),
+        ..Default::default()
+    });
+    let control = container(
+        row![half("−", on_dec, true), divider, half("+", on_inc, false)]
+            .align_y(iced::Alignment::Center),
+    )
+    .style(move |_| container::Style {
+        background: Some(p.fill(1.4).into()),
+        border: Border {
+            radius: RADIUS.into(),
+            ..Border::default()
+        },
+        ..Default::default()
+    });
     row![
         text(label.to_string()).size(13).color(p.ink),
-        iced::widget::Space::new().width(Length::Fill),
-        btn("−", on_dec),
-        container(text(value.into()).size(13).color(p.ink)).padding([0, 8]),
-        btn("+", on_inc),
+        Space::new().width(Length::Fill),
+        text(value.into()).size(13).color(p.ink),
+        control,
     ]
+    .spacing(10)
     .align_y(iced::Alignment::Center)
     .into()
 }

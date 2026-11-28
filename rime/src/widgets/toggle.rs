@@ -3,7 +3,10 @@
 //! `toggle("Format on save", on, Msg::Flip)` instead of restyling a checkbox.
 
 use iced::widget::{button, container, row, text, Space};
-use iced::{Border, Element, Length};
+use iced::{Border, Color, Element, Length, Shadow, Vector};
+
+/// Knob diameter, in logical pixels. The track is sized around it.
+const KNOB: f32 = 18.0;
 
 use crate::theme::tokens;
 
@@ -12,21 +15,28 @@ use crate::theme::tokens;
 pub fn toggle<'a, M: Clone + 'a>(label: &str, value: bool, on_toggle: M) -> Element<'a, M> {
     let p = tokens();
 
-    // The switch: a rounded track with a knob pushed to one side by a flexible
+    // The switch: a capsule track with a knob pushed to one side by a flexible
     // spacer (no pixel math — alignment does the work).
+    // A white knob in every theme: on the accent track and on the gray one it
+    // is the one element that must always read as "the thing that moves".
     let knob = container(
         Space::new()
-            .width(Length::Fixed(14.0))
-            .height(Length::Fixed(14.0)),
+            .width(Length::Fixed(KNOB))
+            .height(Length::Fixed(KNOB)),
     )
     .style(move |_| container::Style {
-        background: Some(p.bg.into()),
-        // The knob is `bg` on a track that can be `hairline` — near-identical
-        // tones on light themes. A muted outline keeps it legible everywhere.
+        background: Some(Color::WHITE.into()),
         border: Border {
-            color: p.muted,
-            width: 1.0,
-            radius: 7.0.into(),
+            radius: (KNOB / 2.0).into(),
+            ..Border::default()
+        },
+        shadow: Shadow {
+            color: Color {
+                a: 0.25,
+                ..Color::BLACK
+            },
+            offset: Vector::new(0.0, 1.0),
+            blur_radius: 2.0,
         },
         ..Default::default()
     });
@@ -35,18 +45,17 @@ pub fn toggle<'a, M: Clone + 'a>(label: &str, value: bool, on_toggle: M) -> Elem
     } else {
         row![knob, Space::new().width(Length::Fill)]
     };
+    // A filled capsule: accent when on, a neutral gray when off. No outline;
+    // the fill is strong enough to hold the shape on any surface.
     let track = container(track_inner)
-        .width(Length::Fixed(38.0))
-        .height(Length::Fixed(20.0))
-        .padding(3)
+        .width(Length::Fixed(KNOB * 2.0 + 6.0))
+        .height(Length::Fixed(KNOB + 4.0))
+        .padding(2)
         .style(move |_| container::Style {
-            background: Some(if value { p.accent } else { p.hairline }.into()),
-            // Off-state `hairline` can vanish against a light surface — the
-            // outline keeps the switch's shape visible in every theme.
+            background: Some(if value { p.accent } else { p.fill(2.6) }.into()),
             border: Border {
-                color: p.muted,
-                width: 1.0,
-                radius: 10.0.into(),
+                radius: ((KNOB + 4.0) / 2.0).into(),
+                ..Border::default()
             },
             ..Default::default()
         });

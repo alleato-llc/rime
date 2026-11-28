@@ -26,17 +26,20 @@ One crate, three modules.
 - `theme` — the visual language. `Palette` (nine semantic tokens), the palette
   channel (`enter`/`scope` set it, `tokens()` reads it — a thread-local, because
   `view()` is synchronous and single-threaded), built-in palettes
-  (`DRACULA`/`GITHUB`), `ThemeChoice`, parameterized persistence (`load`/`save`
+  (`DRACULA`/`GITHUB`, plus `MACOS_LIGHT`/`MACOS_DARK` with
+  `Palette::surface_theme` for a native macOS look), `ThemeChoice`, parameterized persistence (`load`/`save`
   take the path — the *host* owns where), and the style functions
   (`rounded`/`input_style`/`pick_style`/`editor_style`). Split across
   `theme/{mod,palettes,style,registry}.rs`. `theme` also carries the domain-free
   theming *machinery* a multi-theme app needs: `parse_color`/`color_hex`,
-  `Palette::color`/`set` + `PALETTE_KEYS`, and `registry.rs`'s generic
+  `Palette::color`/`set` + `PALETTE_KEYS`, the derived fills every control shares
+  (`Palette::fill`/`raised`/`is_dark`, `mix`, `on_fill`: use these rather than
+  inventing a shade per widget), and `registry.rs`'s generic
   `ThemeRegistry<T>` + `NamedTheme` trait (built-ins + user TOML themes in a
   host-owned dir; (de)serialization delegated to the app). Domain colors
   themselves (editor caret, syntax) stay in the *app*, never here.
 - `widgets` — one primitive per file (`button`, `card`, `input`, `pill`, `stat`,
-  `status_bar`, `field`/`labeled`, `header`, `section`, `chart`/`line_chart`,
+  `status_bar`, `field`/`labeled`, `segmented`, `path_field`, `meter`, `header`, `section`, `chart`/`line_chart`,
   `select`, `slider`, `color_field`, `tooltip`, `toggle`, `stepper`, `modal`, `dialog`,
   `banner`, `context_menu`, `menu` (`menu_bar` / `menu_bar_with_trailing` + `Submenu`
   flyouts), `tabs`, `settings`, `grid` (virtualized spreadsheet — a custom advanced
@@ -59,7 +62,8 @@ One crate, three modules.
   coverage. A host loads `icons::FONT_BYTES` once via `.font(..)` on the iced
   application builder; `widgets::button::icon(icons::glyph::X, on_press)` then
   renders a borderless icon button. Add more glyphs by re-subsetting the upstream
-  font and extending `icons::glyph`.
+  font and extending `icons::glyph`; keep each glyph's left side bearing equal
+  to its outline's `xMin`, or it renders off-centre.
 
 `iced` is re-exported at the crate root (`rime::iced`) so dependents share one
 version.

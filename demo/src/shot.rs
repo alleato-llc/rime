@@ -10,6 +10,11 @@
 //! - `RIME_DEMO_SHOT=<path>` — capture the window to `<path>` (a `.png`) and
 //!   exit, as soon as the first frame after window-open paints (i.e. exactly
 //!   what a human sees on launch, before ever touching the window).
+//! - `RIME_DEMO_THEME=<name>` — show a catalog theme by name (e.g. `macOS
+//!   Light`) instead of the dark/light toggle's two.
+//! - `RIME_DEMO_SURFACE=1` — build that theme with `Palette::surface_theme`.
+//! - `RIME_DEMO_SHOT_SIZE=<w>x<h>` — window size, to fit more of the gallery
+//!   into one capture.
 
 use iced::{window, Task};
 
@@ -35,6 +40,13 @@ pub fn configure() -> Option<Shot> {
         window: None,
         saved: false,
     })
+}
+
+/// The window size requested by `RIME_DEMO_SHOT_SIZE`, if any.
+pub fn window_size() -> Option<iced::Size> {
+    let spec = std::env::var("RIME_DEMO_SHOT_SIZE").ok()?;
+    let (w, h) = spec.split_once('x')?;
+    Some(iced::Size::new(w.parse().ok()?, h.parse().ok()?))
 }
 
 pub fn handle(shot: &mut Shot, event: Event) -> Task<Message> {

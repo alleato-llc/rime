@@ -22,11 +22,11 @@ mod registry;
 mod style;
 
 pub use palettes::{
-    builtin_themes, DRACULA, GITHUB, GRUVBOX_DARK, NEON_NIGHTS, NORD, PHOSPHOR, SOLARIZED_DARK,
-    SOLARIZED_LIGHT,
+    builtin_themes, DRACULA, GITHUB, GRUVBOX_DARK, MACOS_DARK, MACOS_LIGHT, NEON_NIGHTS, NORD,
+    PHOSPHOR, SOLARIZED_DARK, SOLARIZED_LIGHT,
 };
 pub use registry::{NamedTheme, ThemeRegistry};
-pub use style::{editor_style, input_style, pick_style, rounded};
+pub use style::{editor_style, input_style, mix, on_fill, pick_style, rounded};
 
 /// The nine semantic colors every component draws with — one coherent set per
 /// theme. The built-in iced widgets (buttons, inputs, scrollbars) follow the
@@ -69,6 +69,91 @@ impl Palette {
                 success: self.success,
                 warning: self.warn,
                 danger: self.danger,
+            },
+        )
+    }
+
+    /// Whether this is a dark palette (its `surface` is darker than mid-gray).
+    pub fn is_dark(&self) -> bool {
+        0.2126 * self.surface.r + 0.7152 * self.surface.g + 0.0722 * self.surface.b < 0.5
+    }
+
+    /// The fill of a control that sits *on* `surface` and should read as
+    /// raised from it: a bordered button, an input, the lit segment of a
+    /// segmented control.
+    ///
+    /// On a light palette that is `surface` itself; a border and a shadow
+    /// carry the elevation. A dark palette has no visible shadow, so native
+    /// dark interfaces show elevation by *lightening*: here `surface` with a
+    /// little `ink` mixed in.
+    pub fn raised(&self) -> Color {
+        if self.is_dark() {
+            mix(self.surface, self.ink, 0.09)
+        } else {
+            self.surface
+        }
+    }
+
+    /// A quiet neutral fill on `surface`, for things that are present but not
+    /// raised: the track of a segmented control or a switch, a secondary
+    /// button. `surface` tinted toward `ink`; pass a larger `weight` (try
+    /// `2.0`) for a stronger step, such as a hover state.
+    pub fn fill(&self, weight: f32) -> Color {
+        let base = if self.is_dark() { 0.12 } else { 0.07 };
+        mix(self.surface, self.ink, base * weight)
+    }
+
+    /// Like [`iced_theme`](Self::iced_theme), but for a host whose built-in
+    /// inputs sit on `surface` (inside a [`card`](crate::widgets::card)) rather
+    /// than on the window background.
+    ///
+    /// iced derives every built-in widget's shades from its five-slot palette:
+    /// a text input is filled with the *background* color and outlined with a
+    /// shade it computes. Under `iced_theme` that makes a field inside a card
+    /// a `bg`-colored inset with a border rime never chose, which on a light
+    /// palette reads as a gray well. Here the fields and dropdowns take the
+    /// `surface` fill and a `hairline` border instead, the bordered-field look
+    /// of native macOS (AppKit / SwiftUI) forms.
+    ///
+    /// The cost: iced's own window background becomes `surface` too, so the
+    /// host must paint its window with the `bg` token itself (a root
+    /// `container` styled with `tokens().bg`).
+    pub fn surface_theme(&self, name: impl Into<String>) -> Theme {
+        // Inputs and dropdowns are raised controls (lighter than the card on
+        // a dark palette, the card's own white on a light one).
+        let (surface, ink, hairline) = (self.raised(), self.ink, self.hairline);
+        Theme::custom_with_fn(
+            name.into(),
+            iced::theme::Palette {
+                background: surface,
+                text: ink,
+                primary: self.accent,
+                success: self.success,
+                warning: self.warn,
+                danger: self.danger,
+            },
+            move |palette| {
+                let mut extended = iced::theme::palette::Extended::generate(palette);
+                // Dropdown fill, and the outline of inputs and dropdowns.
+                extended.background.weak.color = surface;
+                extended.background.weak.text = ink;
+                extended.background.strong.color = hairline;
+                // Labels on filled buttons: white on a deep fill, as native
+                // buttons are, where iced's own rule picks black for blue.
+                for pair in [
+                    &mut extended.primary.base,
+                    &mut extended.primary.weak,
+                    &mut extended.primary.strong,
+                    &mut extended.danger.base,
+                    &mut extended.danger.weak,
+                    &mut extended.danger.strong,
+                    &mut extended.success.base,
+                    &mut extended.success.weak,
+                    &mut extended.success.strong,
+                ] {
+                    pair.text = on_fill(pair.color);
+                }
+                extended
             },
         )
     }

@@ -1,28 +1,155 @@
-//! A dropdown (single-select) in the house style: a rounded, padded `pick_list`
-//! using [`crate::theme::pick_style`]. Screens write
+//! A dropdown (single-select) in the house style: a rounded, padded pick list
+//! whose right edge carries an accent cap with up/down chevrons, the shape of
+//! a native popup button. Screens write
 //! `select(options, selected, Message::Pick)` instead of restyling a pick list.
+//!
+//! The chevrons come from [`crate::icons`], so the host must have loaded
+//! [`crate::icons::FONT_BYTES`].
 
 use std::borrow::Borrow;
 
-use iced::widget::{pick_list, PickList};
-use iced::Theme;
+use iced::widget::{container, pick_list, stack, PickList};
+use iced::{Alignment, Border, Element, Length, Padding, Pixels, Theme};
 
-use crate::theme::pick_style;
+use crate::theme::{on_fill, pick_style, tokens};
+
+/// Side of the square cap, in logical pixels.
+const CAP: f32 = 18.0;
+/// Gap between the cap and the field's right edge.
+const CAP_INSET: f32 = 6.0;
+
+/// A [`select`] under construction. It is a pick list plus the cap drawn over
+/// its right edge, which is why it is its own type rather than a bare
+/// `PickList`: chain [`width`](Self::width) /
+/// [`placeholder`](Self::placeholder) / [`text_size`](Self::text_size), then
+/// let it convert into an `Element`.
+pub struct Select<'a, T, L, V, M>
+where
+    T: ToString + PartialEq + Clone,
+    L: Borrow<[T]> + 'a,
+    V: Borrow<T> + 'a,
+    M: Clone,
+{
+    list: PickList<'a, T, L, V, M, Theme>,
+    width: Length,
+}
 
 /// A styled dropdown over `options`, showing `selected`, emitting
 /// `on_select(choice)` when the selection changes.
+///
+/// # Compared to raw iced
+///
+/// ```ignore
+/// // raw iced — a pick list has one glyph for a handle, so a capped popup
+/// // button is a stack you assemble (and keep click-through) yourself
+/// stack![
+///     pick_list(options, selected, Message::Pick).handle(Handle::None).padding(..).style(..),
+///     container(/* accent square + chevrons */).align_right(Length::Fill).center_y(Length::Fill),
+/// ]
+///
+/// // rime
+/// select(options, selected, Message::Pick)
+/// ```
 pub fn select<'a, T, L, V, M>(
     options: L,
     selected: Option<V>,
     on_select: impl Fn(T) -> M + 'a,
-) -> PickList<'a, T, L, V, M, Theme>
+) -> Select<'a, T, L, V, M>
 where
     T: ToString + PartialEq + Clone + 'a,
     L: Borrow<[T]> + 'a,
     V: Borrow<T> + 'a,
     M: Clone,
 {
-    pick_list(options, selected, on_select)
-        .padding([6, 10])
-        .style(pick_style)
+    Select {
+        list: pick_list(options, selected, on_select)
+            // The cap replaces the built-in handle; the right padding keeps
+            // the label clear of it.
+            .handle(pick_list::Handle::None)
+            .padding(Padding {
+                top: 6.0,
+                bottom: 6.0,
+                left: 10.0,
+                right: CAP + CAP_INSET * 2.0,
+            })
+            .style(pick_style),
+        width: Length::Shrink,
+    }
+}
+
+impl<'a, T, L, V, M> Select<'a, T, L, V, M>
+where
+    T: ToString + PartialEq + Clone + 'a,
+    L: Borrow<[T]> + 'a,
+    V: Borrow<T> + 'a,
+    M: Clone,
+{
+    /// Set the width. Defaults to `Length::Shrink` (as wide as its label).
+    pub fn width(mut self, width: impl Into<Length>) -> Self {
+        self.width = width.into();
+        self
+    }
+
+    /// Text shown while nothing is selected.
+    pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
+        self.list = self.list.placeholder(placeholder);
+        self
+    }
+
+    /// Set the label text size.
+    pub fn text_size(mut self, size: impl Into<Pixels>) -> Self {
+        self.list = self.list.text_size(size);
+        self
+    }
+}
+
+impl<'a, T, L, V, M> From<Select<'a, T, L, V, M>> for Element<'a, M>
+where
+    T: ToString + PartialEq + Clone + 'a,
+    L: Borrow<[T]> + 'a,
+    V: Borrow<T> + 'a,
+    M: Clone + 'a,
+{
+    fn from(select: Select<'a, T, L, V, M>) -> Self {
+        let p = tokens();
+        // The glyph's text box is the cap's own width with the glyph centred
+        // in it, so the chevrons stay centred whatever size they are drawn at.
+        let cap = container(
+            crate::icons::icon(crate::icons::glyph::CHEVRONS_UP_DOWN)
+                .size(13)
+                .width(Length::Fixed(CAP))
+                .align_x(iced::alignment::Horizontal::Center)
+                .align_y(iced::alignment::Vertical::Center)
+                .color(on_fill(p.accent)),
+        )
+        .center(Length::Fixed(CAP))
+        .style(move |_theme| container::Style {
+            background: Some(p.accent.into()),
+            border: Border {
+                radius: 5.0.into(),
+                ..Border::default()
+            },
+            ..container::Style::default()
+        });
+        // The cap layer only draws: it has no mouse interaction of its own,
+        // so the stack hands every press through to the pick list beneath,
+        // including presses on the cap.
+        // The list fills the stack when a width was asked for; left at Shrink
+        // it sizes to its label and the stack follows it.
+        let list_width = match select.width {
+            Length::Shrink => Length::Shrink,
+            _ => Length::Fill,
+        };
+        stack![
+            select.list.width(list_width),
+            container(cap)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .align_x(Alignment::End)
+                .align_y(Alignment::Center)
+                .padding(Padding::default().right(CAP_INSET)),
+        ]
+        .width(select.width)
+        .into()
+    }
 }

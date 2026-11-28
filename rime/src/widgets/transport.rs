@@ -109,7 +109,7 @@ pub fn transport<'a, M: Clone + 'a>(
         Some(on_seek) => slider(0.0..=1.0, progress.clamp(0.0, 1.0), on_seek)
             // iced's slider steps by 1.0 by default, which over a 0..=1 range
             // would snap to just the endpoints.
-            .step(0.001)
+            .step(0.001_f32)
             .height(SEEK_HEIGHT)
             .into(),
         None => container(Space::new().height(SEEK_HEIGHT))

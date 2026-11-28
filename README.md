@@ -119,6 +119,31 @@ choose where the choice persists (`theme::load` / `theme::save` take the path).
 The token *vocabulary* is fixed: that is exactly what lets a component render
 correctly under any palette.
 
+### Looking native on macOS
+
+`MACOS_LIGHT` / `MACOS_DARK` are Apple's system colors (window gray, white or
+dark content, system blue). For the rest of the look, build the iced theme with
+`Palette::surface_theme(name)` instead of `iced_theme`: inputs and dropdowns
+then take the `surface` fill with a `hairline` border, like AppKit / SwiftUI
+form fields, rather than iced's derived gray wells. The host paints its own
+window background with the `bg` token in exchange. Use `button::bordered` for
+standard actions beside fields, and follow the OS appearance with `iced::system::theme()` and
+`theme_changes()` (katydid's GUI is the worked example).
+
+### Shades between the tokens
+
+Controls need a few colors the nine tokens do not name: a recessed track, a
+raised control, a label on a filled button. Rather than each widget inventing
+one, they share three derivations, public so a host's own composites match:
+
+- `Palette::fill(weight)` — a quiet neutral step from `surface` (tracks,
+  secondary buttons); a larger `weight` for hover or a stronger step.
+- `Palette::raised()` — the fill of a control lifted off `surface`: `surface`
+  itself on a light palette, lightened on a dark one, where a shadow cannot
+  show elevation.
+- `theme::on_fill(color)` — white or near-black for a label on a filled shape,
+  chosen so saturated fills such as system blue take white.
+
 ### Beyond the palette: a user-theme registry
 
 For an app that ships several named themes and lets users add their own, `theme`
@@ -133,7 +158,8 @@ also provides the domain-free *machinery* so you don't reinvent it:
   (`NamedTheme::to_toml`) to you, so it's generic over *your* theme type — whether
   that's a palette plus syntax colors, or just a palette.
 - `builtin_themes()` + the named palette consts (`DRACULA`, `NORD`, `GRUVBOX_DARK`,
-  `SOLARIZED_DARK`, `SOLARIZED_LIGHT`, `GITHUB`, `NEON_NIGHTS`, `PHOSPHOR`) — the
+  `SOLARIZED_DARK`, `SOLARIZED_LIGHT`, `GITHUB`, `NEON_NIGHTS`, `PHOSPHOR`,
+  `MACOS_LIGHT`, `MACOS_DARK`) — the
   canonical chrome-palette catalog shared by every consumer, so `fed` and `tty` offer
   one identical theme list instead of each maintaining its own.
 
@@ -154,6 +180,9 @@ rime::widgets::button::icon(rime::icons::glyph::SETTINGS, Message::OpenSettings)
 
 The glyphs live in the Private Use Area; `rime::icons::glyph` names the ones this
 kit ships. Add more by re-subsetting the upstream font and extending `glyph`.
+When you do, make each glyph's left side bearing equal its outline's `xMin`:
+the renderer honors the bearing, and a zero bearing draws the icon left of
+centre.
 
 ## Components
 
@@ -167,7 +196,8 @@ cargo run -p rime-demo
 
 ### Actions & inputs
 
-- `button` — primary/secondary/danger/ghost variants, plus `button::icon` for a
+- `button` — primary/secondary/bordered/danger/ghost variants (`bordered` is
+  the palette-drawn surface + hairline button that matches inputs in a form), plus `button::icon` for a
   borderless icon-only button (see [Icons](#icons))
 - `text_field` — text input
 - `secure_input` — masked password input over a caller-owned `SecretHandle`
@@ -176,14 +206,20 @@ cargo run -p rime-demo
   emits only unit `on_edit`/`on_submit` messages and renders uniform mask
   bullets. Deliberately no copy-out, no selection, no reveal toggle
 - `labeled` — label + control row
-- `select` — dropdown
+- `segmented` — two to four exclusive choices shown side by side, the chosen
+  one a raised lozenge
+- `path_field` — a file-path input with a trailing browse button; the host
+  opens its own native dialog (rime does no I/O)
+- `select` — dropdown shaped like a native popup button: an accent cap with
+  up/down chevrons (load `icons::FONT_BYTES`). Returns a `Select` builder
+  with `.width()` / `.placeholder()` / `.text_size()`
 - `slider` — labelled value slider with a readout
 - `color_field` — swatch + hex readout + R/G/B/A sliders
 - `autocomplete_field` — text input with a suggestion popup; `suggestion_list`
   is the popup alone, for hosts that need it floated above the input instead
   of below
 - `toggle` — switch row
-- `stepper` — − value +
+- `stepper` — value, then a joined − | + control
 - `rename_bar` — inline "rename this tab" field
 
 ### Layout & surfaces
@@ -220,6 +256,8 @@ cargo run -p rime-demo
 ### Data & feedback
 
 - `stat` — big number over a muted caption
+- `meter` — used-of-a-fixed-budget bar with a label and readout; the caller
+  formats the readout and picks the color (accent / warn / danger)
 - `pill`
 - `tooltip`
 - `shortcut_row` — chord + description reference row

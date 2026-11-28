@@ -151,6 +151,16 @@ content in `iced::widget::scrollable(...)` — this was the actual fix for
 one. If you see a widget tree that stops rendering partway down, check for
 missing `scrollable` before suspecting the renderer.
 
+## `window::screenshot` drops `text_editor` content
+
+A capture taken with `window::screenshot` (the `*_SHOT` harnesses) shows a
+`text_editor`'s placeholder but **not its text**, even though the same text
+draws correctly on screen. The renderer queues an editor by *weak* reference
+to its buffer, and by the time the readback runs that reference is stale.
+Paragraph text is unaffected. Don't chase it as a styling bug: to see an
+editor's content headlessly, snapshot through `iced_test::Simulator`, which
+draws directly (katydid's `tests/gui.rs` does this).
+
 ## Theme palette
 
 `iced::theme::Palette` gained a **`warning`** slot (between `success` and
