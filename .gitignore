@@ -1,3 +1,6 @@
 /target
 Cargo.lock
 .claude/
+
+# Renders written by a failing golden-image test, for comparison.
+*.actual.png

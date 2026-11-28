@@ -46,6 +46,11 @@ cargo test
 cargo run -p rime-demo        # look at it on both themes
 ```
 
+`cargo test` includes the golden-image comparison of the gallery, which will
+fail once your component is in it. Look at the `.actual.png` it writes, then
+accept the new picture with `RIME_UPDATE_GOLDENS=1 cargo test -p rime-demo`
+and commit the goldens with your change.
+
 The demo has a theme toggle: confirm the component re-colors correctly from the
 palette alone (no hardcoded colors leaked).
 
