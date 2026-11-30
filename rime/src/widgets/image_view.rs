@@ -130,6 +130,41 @@ pub fn image_view_actual_size<'a, M: 'a>(texture: &Texture, scaling: Scaling) ->
         .into()
 }
 
+/// The size an image of `width` x `height` pixels is drawn at to fit inside
+/// `max`, keeping its shape and never enlarged past `max_scale` times its own
+/// pixels (so a tiny image is not stretched into a smear). Rounded to whole
+/// logical pixels. A zero-sized image fits as zero.
+pub fn fit(width: u32, height: u32, max: iced::Size, max_scale: f32) -> iced::Size {
+    if width == 0 || height == 0 {
+        return iced::Size::ZERO;
+    }
+    let (w, h) = (width as f32, height as f32);
+    let scale = (max.width / w).min(max.height / h).min(max_scale).max(0.0);
+    iced::Size::new((w * scale).round(), (h * scale).round())
+}
+
+/// The image fitted inside `max` (see [`fit`]), at exactly that size and
+/// clipped to it.
+///
+/// Reach for it when an image shares a pane with other content: a preview in
+/// a detail card, a thumbnail beside a title. [`image_view`] fills whatever it
+/// is given, and inside a column that does not bound its height it can spill
+/// over its neighbours; this one takes a known box and stays in it. Centre it
+/// with its container if the box is wider than the image.
+pub fn image_view_fitted<'a, M: 'a>(
+    texture: &Texture,
+    scaling: Scaling,
+    max: iced::Size,
+    max_scale: f32,
+) -> Element<'a, M> {
+    let size = fit(texture.width, texture.height, max, max_scale);
+    iced::widget::container(image_view(texture, scaling))
+        .width(size.width)
+        .height(size.height)
+        .clip(true)
+        .into()
+}
+
 #[cfg(test)]
 #[path = "image_view_tests.rs"]
 mod tests;

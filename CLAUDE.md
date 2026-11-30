@@ -21,7 +21,11 @@ to it on the next version bump).
 
 ## Map
 
-One crate, three modules.
+One crate, three modules, and three behind features: `testing` (headless
+rendering, golden images and the `Harness` for host GUIs' tests), `native`
+(the macOS window chrome, material and Dock icon; the kit's only `unsafe`)
+and `app-icon` (an app's icon from one SVG). `format` holds the plain
+text helpers (`grouped`, `hex_dump`).
 
 - `theme` — the visual language. `Palette` (nine semantic tokens), the palette
   channel (`enter`/`scope` set it, `tokens()` reads it — a thread-local, because
@@ -72,8 +76,8 @@ version.
 
 ```sh
 cargo fmt --all
-cargo clippy --all-targets -- -D warnings   # must be clean
-cargo test                                  # must be green (includes the golden images)
+cargo clippy --all-targets --all-features -- -D warnings   # must be clean
+cargo test --all-features                   # must be green (includes the golden images)
 cargo run -p rime-demo                       # the only real visual check
 ```
 

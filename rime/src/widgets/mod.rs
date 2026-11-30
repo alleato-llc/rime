@@ -17,10 +17,12 @@ pub mod checkerboard;
 mod color_field;
 mod context_menu;
 mod dialog;
+mod empty_state;
 mod field;
 pub mod filmstrip;
 pub mod grid;
 mod header;
+mod hex_view;
 pub mod image_view;
 mod input;
 pub mod menu;
@@ -48,7 +50,7 @@ mod tooltip;
 pub mod transport;
 
 pub use autocomplete::{autocomplete_field, suggestion_list, Suggestion};
-pub use banner::banner;
+pub use banner::{banner, notice, Tone};
 pub use bit_grid::{bit_grid, BitBand};
 pub use card::card;
 pub use chart::{line_chart, sparkline, LineChart, Series, SparkSeries, Sparkline};
@@ -56,13 +58,17 @@ pub use checkerboard::{checkerboard, checkerboard_sized};
 pub use color_field::color_field;
 pub use context_menu::context_menu;
 pub use dialog::dialog;
+pub use empty_state::{empty_state, EmptyState};
 pub use field::labeled;
 pub use filmstrip::{filmstrip, filmstrip_with, Item as FilmstripItem, State as FilmstripState};
 pub use grid::{
     grid, CellAlign, Grid, GridCell, Metrics as GridMetrics, Selection as GridSelection,
 };
 pub use header::header_row;
-pub use image_view::{image_view, image_view_actual_size, Rgba, Scaling, Texture};
+pub use hex_view::hex_view;
+pub use image_view::{
+    image_view, image_view_actual_size, image_view_fitted, Rgba, Scaling, Texture,
+};
 pub use input::text_field;
 pub use menu::{menu_bar, menu_bar_with_trailing, Item as MenuItem, Menu};
 pub use meter::meter;

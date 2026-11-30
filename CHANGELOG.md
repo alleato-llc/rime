@@ -7,6 +7,29 @@ so current work lives under **Unreleased**.
 ## [Unreleased]
 
 ### Added
+- **Pieces promoted from katydid, silverfish and tardigrade**, which each
+  carried a private copy:
+  - **`testing` feature** (`rime::testing`): headless `render` on the
+    software renderer, `read_png` / `write_png`, `difference`,
+    `check_golden` (writes `<name>.actual.png` on a mismatch, accepts on the
+    host's update flag), and the `Harness` trait, whose `click`, `shows`,
+    `type_in`, `type_under`, `type_focusable_under` and `pick_under` drive the
+    real widget tree one rebuilt view per action. The demo's golden test now
+    uses it.
+  - **`native` feature** (`rime::native`): the macOS window chrome
+    (`window_settings`, `UNIFIED_TITLE_BAR`, `TRAFFIC_LIGHTS`), the window
+    material behind the content (`apply_material`) and `set_dock_icon`;
+    no-ops elsewhere. The kit's only `unsafe` code, two blocks, each with
+    its reason.
+  - **`app-icon` feature** (`rime::app_icon`): an app's icon from one SVG as
+    the window icon, a PNG and an image handle.
+  - **`notice`** (with `Tone`): a banner of several lines in a tone's color
+    with a Dismiss button. **`empty_state`**: title, blurb, action and hint,
+    centred. **`image_view_fitted`** and `image_view::fit`: an image fitted
+    to a box, capped in enlargement. **`hex_view`**, with
+    **`format::hex_dump`** and **`format::grouped`**.
+  - The gallery shows the new widgets ("Notices", "Empty state", "Hex view",
+    and a fitted image), and its goldens are regenerated.
 - **Golden-image tests of the gallery** (`demo/src/golden_tests.rs`,
   `demo/golden/`): the whole demo rendered headlessly in macOS Light, macOS
   Dark and Dracula, and compared pixel for pixel with committed images. A

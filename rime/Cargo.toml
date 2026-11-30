@@ -13,3 +13,38 @@ iced = { workspace = true }
 # drop. The same crates dorado's CLI uses for its own password handling.
 region = "3"
 zeroize = "1"
+
+# `testing`: headless rendering, golden images and the Harness (iced_test, png).
+iced_test = { version = "0.14", optional = true }
+png = { version = "0.17", optional = true }
+# `app-icon`: an app's icon drawn from its SVG.
+resvg = { version = "0.45", optional = true }
+
+[features]
+# Turn on in a host's [dev-dependencies]: `rime = { ..., features = ["testing"] }`.
+testing = ["dep:iced_test", "dep:png"]
+# The window chrome, background material and Dock icon on macOS (no-ops elsewhere).
+native = [
+  "dep:window-vibrancy",
+  "dep:objc2",
+  "dep:objc2-app-kit",
+  "dep:objc2-foundation",
+  "dep:raw-window-handle",
+]
+app-icon = ["dep:resvg", "dep:png"]
+
+# The frosted window background (an NSVisualEffectView behind the content).
+# iced can make a window transparent but has no API for the material;
+# `window-vibrancy` creates the view. It puts it in front of a GPU-drawn
+# window's content, though, so `native.rs` moves it behind with two AppKit
+# messages sent through `objc2`. The Dock icon goes through `objc2-app-kit`'s
+# typed bindings.
+[target.'cfg(target_os = "macos")'.dependencies]
+window-vibrancy = { version = "0.6", optional = true }
+objc2 = { version = "0.6", optional = true }
+objc2-app-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "NSApplication", "NSResponder", "NSImage"] }
+objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSData"] }
+raw-window-handle = { version = "0.6", optional = true }
+
+[package.metadata.docs.rs]
+all-features = true
