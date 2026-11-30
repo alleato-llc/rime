@@ -20,6 +20,10 @@
 
 use std::path::Path;
 
+/// `iced_test` itself, for selectors the helpers here do not cover
+/// (`iced_test::selector::Candidate`), without a second dependency on it.
+pub use iced_test;
+
 use iced::{Element, Point, Rectangle, Size, Theme};
 use iced_test::selector::Candidate;
 use iced_test::Simulator;
