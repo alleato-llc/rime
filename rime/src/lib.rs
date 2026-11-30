@@ -29,9 +29,25 @@
 //!
 //! `iced` itself is re-exported as [`rime::iced`](iced) so dependents share one
 //! version.
+//!
+//! # Features
+//!
+//! - `testing`: [`testing`], headless rendering, golden images and a test
+//!   [`Harness`](testing::Harness) that clicks and types like a person. For
+//!   `[dev-dependencies]`.
+//! - `native`: [`native`], the macOS window chrome, background material and
+//!   Dock icon (no-ops elsewhere). The kit's only `unsafe` code.
+//! - `app-icon`: [`app_icon`], an app's icon drawn from one SVG.
 
 pub use iced;
 
+#[cfg(feature = "app-icon")]
+pub mod app_icon;
+pub mod format;
 pub mod icons;
+#[cfg(feature = "native")]
+pub mod native;
+#[cfg(feature = "testing")]
+pub mod testing;
 pub mod theme;
 pub mod widgets;

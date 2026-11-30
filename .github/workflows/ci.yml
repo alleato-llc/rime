@@ -40,10 +40,10 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --all-targets --all-features -- -D warnings
 
       - name: Test
-        run: cargo test --workspace
+        run: cargo test --workspace --all-features
 
       # Debug, not release: CI ships no artifacts, and debug catches the same
       # compile errors far faster (optimizing iced/wgpu in release dominated the

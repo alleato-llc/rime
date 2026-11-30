@@ -12,4 +12,4 @@ png = "0.17"
 
 [dev-dependencies]
 # Headless rendering of the gallery for the golden-image test.
-iced_test = "0.14"
+rime = { path = "../rime", features = ["testing"] }

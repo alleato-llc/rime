@@ -31,3 +31,15 @@ fn reports_its_dimensions() {
     let texture = Texture::new(Rgba::new(4, 4, &px).unwrap());
     assert_eq!((texture.width(), texture.height()), (4, 4));
 }
+
+#[test]
+fn fit_keeps_the_shape_inside_the_box() {
+    let max = iced::Size::new(288.0, 240.0);
+    // Wide: the width binds.
+    assert_eq!(fit(1200, 600, max, 8.0), iced::Size::new(288.0, 144.0));
+    // Tall: the height binds.
+    assert_eq!(fit(600, 1200, max, 8.0), iced::Size::new(120.0, 240.0));
+    // Tiny: capped at max_scale, not stretched to the box.
+    assert_eq!(fit(10, 10, max, 8.0), iced::Size::new(80.0, 80.0));
+    assert_eq!(fit(0, 10, max, 8.0), iced::Size::ZERO);
+}

@@ -20,6 +20,7 @@ use rime::widgets::{
     GridCell, GridSelection, LineChart, MenuItem, Readout, Rgba, Scaling, SecretHandle, Series,
     Suggestion, Texture, TooltipPosition, TransportControls,
 };
+use rime::widgets::{banner, empty_state, hex_view, image_view_fitted, notice, Tone};
 
 // The demo grid's logical size — big enough to show virtualization + scroll.
 const GRID_ROWS: usize = 200;
@@ -496,6 +497,28 @@ impl Gallery {
                     },
                     160.0,
                 ),
+                section("Notices"),
+                caption("A one-line banner, and a notice: several lines in a tone, with Dismiss."),
+                banner("Settings saved.", Message::Noop),
+                notice(Tone::Info, &["Saved 3 changes to lake.jpg.", "The original is kept as lake.jpg.bak."], Message::Noop),
+                notice(Tone::Success, &["Built 1 executable."], Message::Noop),
+                notice(Tone::Warning, &["Unchanged: already as small as it gets."], Message::Noop),
+                notice(Tone::Error, &["Not saved: the value is too long (64 bytes at most)."], Message::Noop),
+
+                section("Empty state"),
+                caption("What a window shows before it has anything to show."),
+                iced::widget::container(Element::from(
+                    empty_state("gallery")
+                        .blurb("Open something to see every component at work.")
+                        .action(button::primary("Open…", Message::Noop))
+                        .hint("Or drop files on the window."),
+                ))
+                .height(220),
+
+                section("Hex view"),
+                caption("Bytes as offset, hex and ASCII, capped: here at the first 24."),
+                hex_view(b"Exif\0\0MM\0*\0\0\0\x08\0\x0b\x01\x0f\0\x02\0\0\0\x08\0\0\0\x92Canon\0\0\0rime!", 24),
+
                 section("Image + checkerboard"),
                 caption("Decoded RGBA on the transparency chequer. Smooth on the left, pixelated on the right \u{2014} the same 40\u{00D7}30 buffer."),
                 iced::widget::row![
@@ -507,6 +530,9 @@ impl Gallery {
                     .height(120),
                 ]
                 .spacing(12),
+                caption("Fitted: the same buffer inside a 200\u{00D7}80 box, never past 4\u{00D7} its pixels."),
+                iced::widget::container(image_view_fitted(&frames[2], Scaling::Smooth, iced::Size::new(200.0, 80.0), 4.0))
+                    .center_x(Length::Fill),
 
                 section("Player"),
                 caption("A transport over any content: play/pause, stepping, a seek bar, and time details."),

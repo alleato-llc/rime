@@ -130,6 +130,14 @@ window background with the `bg` token in exchange. Use `button::bordered` for
 standard actions beside fields, and follow the OS appearance with `iced::system::theme()` and
 `theme_changes()` (katydid's GUI is the worked example).
 
+The window itself is the `native` feature (`rime::native`, no-ops off
+macOS): `window_settings` for a transparent, full-size content window with
+the traffic lights over it, `apply_material` for the system window-background
+material behind the content, `set_dock_icon`, and `TRAFFIC_LIGHTS` for the
+header to leave clear. The `app-icon` feature (`rime::app_icon`) draws the
+window icon, the Dock PNG and a header mark from one SVG. None of it shows in
+a headless render: run the app and look.
+
 ### Shades between the tokens
 
 Controls need a few colors the nine tokens do not name: a recessed track, a
@@ -243,6 +251,10 @@ cargo run -p rime-demo
   iced's `Handle::from_rgba` mints a fresh id on every call, so building one
   inside `view` re-uploads the whole buffer on every redraw and, past a few
   hundred kilobytes, the image intermittently draws as nothing
+- `image_view_fitted` — the image fitted inside a box you give it, at exactly
+  that size and never enlarged past a cap (`fit` computes the size). For a
+  preview that shares a pane: `image_view` fills whatever it is given and can
+  spill over its neighbours
 - `checkerboard` / `checkerboard::behind` — the transparency chequer, so a
   transparent region and an opaque white one stop looking identical
 - `filmstrip` — horizontal strip of selectable thumbnails with captions and
@@ -256,6 +268,11 @@ cargo run -p rime-demo
 ### Data & feedback
 
 - `stat` — big number over a muted caption
+- `hex_view` — bytes as offset, hex and ASCII in monospace, capped at a
+  length (the text is `format::hex_dump`, and `format::grouped` writes
+  `1,234,567`, so a host's sentences read the same)
+- `empty_state` — what a window shows before it has anything: title, blurb,
+  the one action, a hint, centred; `.push` adds anything else
 - `meter` — used-of-a-fixed-budget bar with a label and readout; the caller
   formats the readout and picks the color (accent / warn / danger)
 - `pill`
@@ -285,13 +302,32 @@ cargo run -p rime-demo
   floating card that leaves the surface behind it live. The caller owns its
   position/size and supplies the drag messages; `resize_edges` exposes just the
   border grips, and `ResizeEdge` names which one (with `axes()` for its dimensions)
-- `banner` — dismissible notification strip
+- `banner` — dismissible notification strip; `notice` is the fuller one, for
+  the result of an action: several lines in a `Tone` (info, success, warning,
+  error) with a Dismiss button
 - `context_menu` — right-click popup, floated at a point, with submenu flyouts
 - `menu_bar` — top-level dropdown menus with optional submenu flyouts, plus a
   `_with_trailing` variant that pins a toolbar item to the right of the bar
 - `tabs` — document tab strip with hover-reveal close + right-press / background-press
   hooks; `TabBarStyle.filled` toggles the raised background band, and `Reorder` +
   `reorder_slice` are the shared drag-to-reorder helpers a host drives
+
+## Testing a host GUI
+
+The `testing` feature (`rime::testing`, for a host's `[dev-dependencies]`)
+renders a view headless through `iced_test`'s simulator on the software
+renderer: no window, no GPU, no display. `render` gives the pixels,
+`check_golden` compares them with a committed PNG (writing
+`<name>.actual.png` on a mismatch), and the `Harness` trait, implemented by a
+test's session with `view` and `send`, clicks, types and picks like a person:
+`click`, `shows`, `type_in` (by id), `type_under` / `type_focusable_under` /
+`pick_under` (by the label above the control). Typing goes one key per
+rebuilt view, as the real event loop does; the trait's docs say why.
+
+```toml
+[dev-dependencies]
+rime = { path = "../rime/rime", features = ["testing"] }
+```
 
 ## What belongs here
 
