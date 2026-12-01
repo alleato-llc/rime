@@ -1,0 +1,156 @@
+use super::*;
+use crate::testing::simulator;
+use iced::widget::{button, text};
+use iced::{Event, Size};
+
+#[derive(Debug, Clone, PartialEq)]
+enum Msg {
+    Edit(Edit),
+    Pressed,
+}
+
+const SIZE: Size = Size::new(406.0, 306.0);
+
+/// Two rows (100 + 6 + 200 tall... shares 1:2), two columns (200 each):
+/// a button top-left, text spanning the right column.
+fn view(editing: bool) -> Element<'static, Msg> {
+    board(
+        vec![1.0, 2.0],
+        vec![1.0, 1.0],
+        [
+            (
+                Placement {
+                    row: 0,
+                    col: 0,
+                    rows: 1,
+                    cols: 1,
+                },
+                button(text("Press")).on_press(Msg::Pressed).into(),
+            ),
+            (
+                Placement {
+                    row: 0,
+                    col: 1,
+                    rows: 2,
+                    cols: 1,
+                },
+                text("Right").into(),
+            ),
+        ],
+    )
+    .editing(editing)
+    .on_edit(Msg::Edit)
+    .into()
+}
+
+fn said(editing: bool, events: Vec<Event>, at: Point) -> Vec<Msg> {
+    let mut ui = simulator(SIZE, view(editing));
+    ui.point_at(at);
+    let _ = ui.simulate(events);
+    ui.into_messages().collect()
+}
+
+fn press(at: Point) -> Vec<Event> {
+    vec![
+        Event::Mouse(mouse::Event::CursorMoved { position: at }),
+        Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+        Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
+    ]
+}
+
+fn drag(from: Point, to: Point) -> Vec<Event> {
+    vec![
+        Event::Mouse(mouse::Event::CursorMoved { position: from }),
+        Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+        Event::Mouse(mouse::Event::CursorMoved { position: to }),
+        Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
+    ]
+}
+
+#[test]
+fn tracks_share_the_length_with_a_gap_between() {
+    assert_eq!(tracks(&[1.0, 1.0], 406.0), [(0.0, 200.0), (206.0, 200.0)]);
+    assert_eq!(tracks(&[1.0, 2.0], 306.0), [(0.0, 100.0), (106.0, 200.0)]);
+}
+
+#[test]
+fn children_work_as_ever_until_editing() {
+    let at = Point::new(20.0, 10.0);
+    assert_eq!(said(false, press(at), at), [Msg::Pressed]);
+    // Editing, the button is frozen.
+    assert!(said(true, press(at), at).is_empty());
+}
+
+#[test]
+fn a_child_dropped_on_another_cell_says_so() {
+    let from = Point::new(50.0, 50.0);
+    let to = Point::new(50.0, 200.0);
+    assert_eq!(
+        said(true, drag(from, to), from),
+        [Msg::Edit(Edit::Move {
+            child: 0,
+            row: 1,
+            col: 0
+        })]
+    );
+    // Dropped on itself: nothing.
+    assert!(said(true, drag(from, Point::new(60.0, 60.0)), from).is_empty());
+}
+
+#[test]
+fn a_corner_drag_asks_for_a_span() {
+    // The first child's corner is at (200, 100).
+    let from = Point::new(195.0, 95.0);
+    let to = Point::new(150.0, 250.0);
+    assert_eq!(
+        said(true, drag(from, to), from),
+        [Msg::Edit(Edit::Span {
+            child: 0,
+            rows: 2,
+            cols: 1
+        })]
+    );
+}
+
+#[test]
+fn a_line_drag_shares_the_space_again() {
+    // The line between the columns is at 203.
+    let from = Point::new(203.0, 250.0);
+    let to = Point::new(103.0, 250.0);
+    let got = said(true, drag(from, to), from);
+    let [Msg::Edit(Edit::Columns(shares))] = got.as_slice() else {
+        panic!("{got:?}");
+    };
+    assert!((shares[0] - 0.25).abs() < 0.01, "{shares:?}");
+    assert!((shares[0] + shares[1] - 1.0).abs() < 1e-5);
+}
+
+#[test]
+fn a_right_click_asks_for_a_menu_saying_what_is_there() {
+    let at = Point::new(50.0, 200.0);
+    let events = vec![
+        Event::Mouse(mouse::Event::CursorMoved { position: at }),
+        Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Right)),
+    ];
+    assert_eq!(
+        said(true, events.clone(), at),
+        [Msg::Edit(Edit::Menu {
+            child: None,
+            row: 1,
+            col: 0
+        })]
+    );
+    let at = Point::new(300.0, 200.0);
+    let events = vec![
+        Event::Mouse(mouse::Event::CursorMoved { position: at }),
+        Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Right)),
+    ];
+    assert_eq!(
+        said(true, events, at),
+        [Msg::Edit(Edit::Menu {
+            child: Some(1),
+            row: 1,
+            col: 1
+        })]
+    );
+}

@@ -24,7 +24,7 @@ use rime::widgets::{
 use rime::widgets::{
     banner, disclosure, empty_state, hex_view, image_view_fitted, notice, split, Axis, Fixed, Tone,
 };
-use rime::widgets::{bars, level_meters, waveform, Level};
+use rime::widgets::{bars, board, level_meters, waveform, Level, Placement};
 
 // The demo grid's logical size — big enough to show virtualization + scroll.
 const GRID_ROWS: usize = 200;
@@ -129,6 +129,42 @@ fn demo_frames() -> Vec<(Vec<u8>, u32, u32)> {
             (px, W, H)
         })
         .collect()
+}
+
+/// Three panels on a two by two board.
+fn demo_board(editing: bool) -> Element<'static, Message> {
+    let panel = |name: &'static str| -> Element<'static, Message> {
+        container(iced::widget::text(name))
+            .padding(8)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .style(|_| container::Style {
+                background: Some(theme::tokens().surface.into()),
+                ..container::Style::default()
+            })
+            .into()
+    };
+    let at = |row, col, rows, cols| Placement {
+        row,
+        col,
+        rows,
+        cols,
+    };
+    container(
+        board(
+            vec![1.0, 1.0],
+            vec![1.0, 2.0],
+            [
+                (at(0, 0, 1, 1), panel("Lists")),
+                (at(1, 0, 1, 1), panel("Art")),
+                (at(0, 1, 2, 1), panel("Tracks")),
+            ],
+        )
+        .editing(editing),
+    )
+    .width(Length::Fill)
+    .height(160)
+    .into()
 }
 
 /// A made-up spectrum for the bars: a bump over a falling floor.
@@ -647,6 +683,10 @@ impl Gallery {
                 section("Waveform"),
                 caption("A signal's low and high in each slice of time, about a centre line."),
                 iced::widget::container(waveform(&demo_wave(), theme::tokens().accent)).height(80),
+
+                section("Board"),
+                caption("Children on a grid of weighted rows and columns, each spanning cells. Editing (right), they freeze and drag to rearrange."),
+                row![demo_board(false), demo_board(true)].spacing(16),
 
                 section("Level meters"),
                 caption("How loud each channel is, with a mark at its peak."),
