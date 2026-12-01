@@ -122,6 +122,8 @@ impl<'a, M: Clone + 'a> From<Split<'a, M>> for Element<'a, M> {
             range: s.range,
             on_drag: s.on_drag,
             on_release: s.on_release,
+            // Read now: the palette is only open while the view is built.
+            color: tokens().hairline,
         });
         match s.axis {
             Axis::Horizontal => row![first, divider, second].height(Length::Fill).into(),
@@ -138,6 +140,7 @@ struct Divider<'a, M> {
     range: (f32, f32),
     on_drag: Option<Box<dyn Fn(f32) -> M + 'a>>,
     on_release: Option<M>,
+    color: iced::Color,
 }
 
 /// A drag in progress: where it started along the axis, and the size then.
@@ -210,13 +213,14 @@ impl<M: Clone, Theme, Renderer: renderer::Renderer> Widget<M, Theme, Renderer> f
                     shell.capture_event();
                 }
             }
-            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
-                if state.drag.take().is_some() {
-                    if let Some(m) = &self.on_release {
-                        shell.publish(m.clone());
-                    }
-                    shell.capture_event();
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+                if state.drag.is_some() =>
+            {
+                state.drag = None;
+                if let Some(m) = &self.on_release {
+                    shell.publish(m.clone());
                 }
+                shell.capture_event();
             }
             _ => {}
         }
@@ -271,7 +275,7 @@ impl<M: Clone, Theme, Renderer: renderer::Renderer> Widget<M, Theme, Renderer> f
                 shadow: Shadow::default(),
                 snap: true,
             },
-            tokens().hairline,
+            self.color,
         );
     }
 }

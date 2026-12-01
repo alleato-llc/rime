@@ -4,3 +4,4 @@ Cargo.lock
 
 # Renders written by a failing golden-image test, for comparison.
 *.actual.png
+*.diff.png

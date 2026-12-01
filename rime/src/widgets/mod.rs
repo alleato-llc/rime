@@ -41,6 +41,7 @@ mod settings;
 mod shell;
 mod shortcut;
 mod slider;
+pub mod spectrogram;
 pub mod split;
 mod stat;
 mod status_bar;
