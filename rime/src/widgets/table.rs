@@ -19,6 +19,11 @@
 //! [`MIN_COLUMN_WIDTH`]) as the pointer moves, and [`Table::on_resize_end`]
 //! when it is let go, so the host can show the width live and keep it
 //! once. The widths stay the host's: it passes them back in the columns.
+//!
+//! **Reordering.** With [`Table::on_move`], a row pressed and dragged more
+//! than [`DRAG_THRESHOLD`] up or down shows where it would go, and dropped
+//! reports `(from, to)`: the row, and the place it should take. The table
+//! moves nothing itself; the host reorders its rows and passes them back.
 
 use std::time::Instant;
 
@@ -40,6 +45,8 @@ const TEXT_SIZE: f32 = 13.0;
 const CELL_PAD: f32 = 8.0;
 /// How far either side of a column's edge, in the header, starts a resize.
 pub const RESIZE_GRIP: f32 = 4.0;
+/// How far a pressed row moves before it is being dragged, not clicked.
+pub const DRAG_THRESHOLD: f32 = 4.0;
 /// The narrowest a resize makes a column.
 pub const MIN_COLUMN_WIDTH: f32 = 24.0;
 
@@ -112,6 +119,10 @@ struct State {
     /// A column being resized: which, where the press was, and its width
     /// then.
     resizing: Option<(usize, f32, f32)>,
+    /// A row pressed: which, the pointer's height then (in the body's
+    /// content, scroll included), and once it moves, the row it would
+    /// take.
+    pressed: Option<(usize, f32, Option<usize>)>,
 }
 
 type CellFn<'a> = Box<dyn Fn(usize, usize) -> String + 'a>;
@@ -121,6 +132,7 @@ type SelectFn<'a, Message> = Box<dyn Fn(usize) -> Message + 'a>;
 type ActivateFn<'a, Message> = Box<dyn Fn(usize) -> Message + 'a>;
 type ResizeFn<'a, Message> = Box<dyn Fn(usize, f32) -> Message + 'a>;
 type ResizeEndFn<'a, Message> = Box<dyn Fn() -> Message + 'a>;
+type MoveFn<'a, Message> = Box<dyn Fn(usize, usize) -> Message + 'a>;
 
 /// The table widget. Build it with [`table`] and chain the setters; it
 /// converts into an [`Element`] via `From`.
@@ -140,6 +152,7 @@ pub struct Table<'a, Message> {
     on_right_click: Option<SelectFn<'a, Message>>,
     on_resize: Option<ResizeFn<'a, Message>>,
     on_resize_end: Option<ResizeEndFn<'a, Message>>,
+    on_move: Option<MoveFn<'a, Message>>,
     width: Length,
     height: Length,
 }
@@ -168,6 +181,7 @@ pub fn table<'a, Message>(
         on_right_click: None,
         on_resize: None,
         on_resize_end: None,
+        on_move: None,
         width: Length::Fill,
         height: Length::Fill,
     }
@@ -241,6 +255,13 @@ impl<'a, Message> Table<'a, Message> {
     /// What to say when a resize is let go.
     pub fn on_resize_end(mut self, f: impl Fn() -> Message + 'a) -> Self {
         self.on_resize_end = Some(Box::new(f));
+        self
+    }
+
+    /// Let rows be dragged to another place: `f(from, to)` when one is
+    /// dropped somewhere new.
+    pub fn on_move(mut self, f: impl Fn(usize, usize) -> Message + 'a) -> Self {
+        self.on_move = Some(Box::new(f));
         self
     }
 
@@ -403,6 +424,20 @@ where
                 }
                 shell.capture_event();
             }
+            Event::Mouse(mouse::Event::CursorMoved { position })
+                if self.on_move.is_some() && state.pressed.is_some() =>
+            {
+                let offset = self.clamped_offset(body);
+                let y = position.y - body.y + offset;
+                if let Some((_, from, target)) = &mut state.pressed {
+                    if target.is_some() || (y - *from).abs() > DRAG_THRESHOLD {
+                        let over = (y / self.metrics.row_height).floor().max(0.0) as usize;
+                        *target = Some(over.min(self.rows.saturating_sub(1)));
+                        shell.request_redraw();
+                        shell.capture_event();
+                    }
+                }
+            }
             Event::Mouse(mouse::Event::CursorMoved { position }) => {
                 if let (Some((column, from, width)), Some(on_resize)) =
                     (state.resizing, &self.on_resize)
@@ -414,6 +449,13 @@ where
                 }
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                if let Some((row, _, Some(to))) = state.pressed.take() {
+                    if let (true, Some(on_move)) = (row != to, &self.on_move) {
+                        shell.publish(on_move(row, to));
+                    }
+                    shell.request_redraw();
+                    shell.capture_event();
+                }
                 if state.resizing.take().is_some() {
                     if let Some(on_end) = &self.on_resize_end {
                         shell.publish(on_end());
@@ -468,6 +510,9 @@ where
                     }
                 } else {
                     state.last_click = Some((now, row));
+                    if self.on_move.is_some() {
+                        state.pressed = Some((row, position.y + offset, None));
+                    }
                     if let Some(on_select) = &self.on_select {
                         shell.publish(on_select(row));
                         shell.request_redraw();
@@ -518,7 +563,7 @@ where
 
     fn draw(
         &self,
-        _tree: &Tree,
+        tree: &Tree,
         renderer: &mut Renderer,
         _theme: &Theme,
         _style: &renderer::Style,
@@ -563,6 +608,15 @@ where
         }
 
         let (row0, row1) = self.visible_rows(body, offset);
+        // Where a dragged row would go: a line above the row it would
+        // take, or below it when moving down.
+        let drop_line = match tree.state.downcast_ref::<State>().pressed {
+            Some((row, _, Some(to))) if row != to => {
+                let edge = if to > row { to + 1 } else { to };
+                Some(body.y + edge as f32 * metrics.row_height - offset)
+            }
+            _ => None,
+        };
         renderer.with_layer(body, |renderer| {
             for row in row0..row1 {
                 let y = body.y + row as f32 * metrics.row_height - offset;
@@ -612,6 +666,18 @@ where
                     bounds.x + bounds.width,
                     y + metrics.row_height,
                     palette.hairline,
+                );
+            }
+            if let Some(y) = drop_line {
+                fill(
+                    renderer,
+                    Rectangle {
+                        x: bounds.x,
+                        y: y - 1.0,
+                        width: bounds.width,
+                        height: 2.0,
+                    },
+                    palette.accent,
                 );
             }
         });
