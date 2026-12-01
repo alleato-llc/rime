@@ -24,6 +24,7 @@ use rime::widgets::{
 use rime::widgets::{
     banner, disclosure, empty_state, hex_view, image_view_fitted, notice, split, Axis, Fixed, Tone,
 };
+use rime::widgets::{bars, level_meters, waveform, Level};
 
 // The demo grid's logical size — big enough to show virtualization + scroll.
 const GRID_ROWS: usize = 200;
@@ -126,6 +127,28 @@ fn demo_frames() -> Vec<(Vec<u8>, u32, u32)> {
                 }
             }
             (px, W, H)
+        })
+        .collect()
+}
+
+/// A made-up spectrum for the bars: a bump over a falling floor.
+fn demo_bars() -> Vec<f32> {
+    (0..48)
+        .map(|i| {
+            let x = i as f32 / 48.0;
+            (0.75 - 0.6 * x).max(0.0) + 0.3 * (-(x - 0.3).powi(2) * 60.0).exp()
+        })
+        .collect()
+}
+
+/// A made-up signal for the waveform: two sines beating, a slice each.
+fn demo_wave() -> Vec<(f32, f32)> {
+    (0..160)
+        .map(|i| {
+            let t = i as f32 / 160.0;
+            let a = 0.8 * (t * std::f32::consts::TAU * 2.0).sin().abs() + 0.05;
+            let centre = 0.1 * (t * std::f32::consts::TAU * 9.0).sin();
+            (centre - a, centre + a)
         })
         .collect()
 }
@@ -616,6 +639,22 @@ impl Gallery {
                 section("Spectrogram"),
                 caption("Columns of levels scrolling in from the right, through a colour map. A GPU shader: blank in software renders."),
                 iced::widget::container(spectrogram(&self.history, &Gradient::magma())).height(120),
+
+                section("Bars"),
+                caption("A level per band, now, each bar coloured by its height. A canvas: test it on the GPU."),
+                iced::widget::container(bars(&demo_bars(), &Gradient::viridis())).height(80),
+
+                section("Waveform"),
+                caption("A signal's low and high in each slice of time, about a centre line."),
+                iced::widget::container(waveform(&demo_wave(), theme::tokens().accent)).height(80),
+
+                section("Level meters"),
+                caption("How loud each channel is, with a mark at its peak."),
+                iced::widget::container(level_meters(
+                    &[Level { level: 0.62, peak: 0.8 }, Level { level: 0.55, peak: 0.71 }],
+                    &Gradient::new(vec![[0x3f, 0xb9, 0x50], [0xe3, 0xb3, 0x41], [0xf8, 0x51, 0x49]]),
+                ))
+                .height(30),
 
                 section("Filmstrip"),
                 caption("An ordered sequence to pick from. Selection and current live with the host; click a frame."),

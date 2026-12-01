@@ -42,7 +42,7 @@ use super::*;
 /// Logical size of the render: the gallery's column width, and tall enough to
 /// hold every section without scrolling (anything below the fold would not be
 /// drawn, and so not tested).
-const SIZE: iced::Size = iced::Size::new(760.0, 5200.0);
+const SIZE: iced::Size = iced::Size::new(760.0, 6000.0);
 
 /// The themes pinned. The two macOS palettes use `surface_theme`, as a host
 /// going for the native look would; Dracula is the kit's default, drawn with
