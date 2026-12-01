@@ -93,6 +93,8 @@ struct Gallery {
     // The transport is stateless, so playing and position live here.
     playing: bool,
     progress: f32,
+    // The transport's volume.
+    volume: f32,
     // The split is stateless: the sidebar's width lives here.
     split_width: f32,
     // Which disclosures are folded.
@@ -229,6 +231,7 @@ impl Gallery {
             // tinted fill landing on different cells.
             strip_current: 2,
             progress: 0.35,
+            volume: 0.6,
             split_width: 160.0,
             folded: [false, true],
             history: demo_history(),
@@ -266,6 +269,7 @@ enum Message {
     SplitDrag(f32),
     Fold(usize),
     Seek(f32),
+    Volume(f32),
     Step(i32),
     Segment(usize),
     Path(String),
@@ -321,6 +325,7 @@ impl Gallery {
             Message::StripSelected(index) => self.strip_current = index,
             Message::PlayPause => self.playing = !self.playing,
             Message::Seek(value) => self.progress = value,
+            Message::Volume(value) => self.volume = value,
             Message::Step(delta) => {
                 self.progress = (self.progress + delta as f32 * 0.2).clamp(0.0, 1.0)
             }
@@ -635,7 +640,8 @@ impl Gallery {
                     self.progress,
                     Readout::new("2 / 5", "160 ms", "480 ms").detail("~12.5 fps"),
                     TransportControls::new(Message::PlayPause, Message::Step(-1), Message::Step(1))
-                        .seekable(Message::Seek),
+                        .seekable(Message::Seek)
+                        .volume(self.volume, Message::Volume),
                 ))
                 .height(220),
 

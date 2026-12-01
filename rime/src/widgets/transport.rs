@@ -30,6 +30,12 @@ pub const PLAY_PAUSE: &str = "rime-transport-play-pause";
 pub const STEP_BACK: &str = "rime-transport-step-back";
 pub const STEP_FORWARD: &str = "rime-transport-step-forward";
 
+/// The volume control's id.
+pub const VOLUME: &str = "rime-transport-volume";
+/// The volume slider's width, and its speaker's side.
+const VOLUME_WIDTH: f32 = 96.0;
+const VOLUME_ICON: f32 = 16.0;
+
 /// What a round transport button shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Glyph {
@@ -37,6 +43,8 @@ enum Glyph {
     Pause,
     Back,
     Forward,
+    /// A speaker, for the volume.
+    Speaker,
 }
 
 /// A glyph drawn as shapes, so it is sharp at any size and needs no font.
@@ -94,6 +102,36 @@ impl<M> canvas::Program<M> for Drawn {
                     self.color,
                 );
                 frame.fill(&bar(w / 2.0 + gap / 2.0, top, bw, bottom - top), self.color);
+            }
+            Glyph::Speaker => {
+                // A box and its cone, then two arcs of sound.
+                let (t, b) = (h / 2.0 - s * 0.32, h / 2.0 + s * 0.32);
+                let body = Path::new(|p| {
+                    p.move_to(Point::new(w / 2.0 - s * 0.42, h / 2.0 - s * 0.14));
+                    p.line_to(Point::new(w / 2.0 - s * 0.24, h / 2.0 - s * 0.14));
+                    p.line_to(Point::new(w / 2.0 - s * 0.02, t));
+                    p.line_to(Point::new(w / 2.0 - s * 0.02, b));
+                    p.line_to(Point::new(w / 2.0 - s * 0.24, h / 2.0 + s * 0.14));
+                    p.line_to(Point::new(w / 2.0 - s * 0.42, h / 2.0 + s * 0.14));
+                    p.close();
+                });
+                frame.fill(&body, self.color);
+                for r in [s * 0.18, s * 0.34] {
+                    let arc = Path::new(|p| {
+                        p.arc(canvas::path::Arc {
+                            center: Point::new(w / 2.0, h / 2.0),
+                            radius: r,
+                            start_angle: iced::Radians(-0.9),
+                            end_angle: iced::Radians(0.9),
+                        });
+                    });
+                    frame.stroke(
+                        &arc,
+                        canvas::Stroke::default()
+                            .with_color(self.color)
+                            .with_width((s * 0.08).max(1.0)),
+                    );
+                }
             }
             Glyph::Back | Glyph::Forward => {
                 let right = self.glyph == Glyph::Forward;
@@ -196,6 +234,9 @@ impl<'a> Readout<'a> {
     }
 }
 
+/// What a level control says when moved.
+pub type OnLevel<M> = Box<dyn Fn(f32) -> M>;
+
 /// What the transport can ask for.
 pub struct Controls<M> {
     pub play_pause: M,
@@ -204,6 +245,9 @@ pub struct Controls<M> {
     /// Called with a position in `0.0..=1.0`. `None` disables the seek bar,
     /// which is right when the timeline has nothing to seek through.
     pub seek: Option<Box<dyn Fn(f32) -> M>>,
+    /// A volume, `0.0..=1.0`, and what to say when it is moved. `None`
+    /// shows no volume control (there is none to set).
+    pub volume: Option<(f32, OnLevel<M>)>,
 }
 
 impl<M> Controls<M> {
@@ -213,7 +257,15 @@ impl<M> Controls<M> {
             step_back,
             step_forward,
             seek: None,
+            volume: None,
         }
+    }
+
+    /// Show a volume control at `level` (`0.0..=1.0`), saying `on_change`
+    /// with the level asked for.
+    pub fn volume(mut self, level: f32, on_change: impl Fn(f32) -> M + 'static) -> Self {
+        self.volume = Some((level, Box::new(on_change)));
+        self
     }
 
     pub fn seekable(mut self, seek: impl Fn(f32) -> M + 'static) -> Self {
@@ -284,6 +336,29 @@ pub fn transport<'a, M: Clone + 'a>(
             .into(),
     };
 
+    // The volume, beside the seek bar: a speaker and a short slider.
+    let volume: Option<Element<'a, M>> = controls.volume.map(|(level, on_change)| {
+        let speaker = canvas_widget(Drawn {
+            glyph: Glyph::Speaker,
+            color: p.muted,
+        })
+        .width(Length::Fixed(VOLUME_ICON))
+        .height(Length::Fixed(VOLUME_ICON));
+        container(
+            row![
+                speaker,
+                slider(0.0..=1.0, level.clamp(0.0, 1.0), on_change)
+                    .step(0.01_f32)
+                    .height(SEEK_HEIGHT)
+                    .width(Length::Fixed(VOLUME_WIDTH)),
+            ]
+            .spacing(6)
+            .align_y(Alignment::Center),
+        )
+        .id(iced::widget::Id::new(VOLUME))
+        .into()
+    });
+
     let mut details = row![
         text(readout.position.to_string())
             .size(READOUT_SIZE)
@@ -299,12 +374,11 @@ pub fn transport<'a, M: Clone + 'a>(
         details = details.push(text(detail.to_string()).size(READOUT_SIZE).color(p.muted));
     }
 
-    column![
-        row![buttons, seek].spacing(12).align_y(Alignment::Center),
-        details,
-    ]
-    .spacing(6)
-    .into()
+    let mut bar = row![buttons, seek].spacing(12).align_y(Alignment::Center);
+    if let Some(volume) = volume {
+        bar = bar.push(volume);
+    }
+    column![bar, details].spacing(6).into()
 }
 
 /// `content` above a transport bar — the whole player.
@@ -337,3 +411,7 @@ pub fn player<'a, M: Clone + 'a>(
     .spacing(8)
     .into()
 }
+
+#[cfg(test)]
+#[path = "transport_tests.rs"]
+mod tests;

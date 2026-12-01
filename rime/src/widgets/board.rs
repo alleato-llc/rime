@@ -565,7 +565,6 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
         };
         let drag = tree.state.downcast_ref::<State>().drag.clone();
         renderer.with_layer(bounds, |renderer| {
-            // The empty cells' outlines, so they show.
             let (rows, cols) = self.grid(local);
             let covered = |r: usize, c: usize| {
                 self.placements.iter().any(|p| {
@@ -586,7 +585,24 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                             cols: 1,
                         },
                     ));
-                    quad(renderer, cell, Color::TRANSPARENT, p.hairline, 1.0);
+                    // Outlined, faintly lit and marked with a plus, so an
+                    // empty cell reads as a place to put something.
+                    let lit = Color {
+                        a: 0.05,
+                        ..p.accent
+                    };
+                    quad(renderer, cell, lit, p.muted, 1.0);
+                    let arm = (cell.width.min(cell.height) / 4.0).clamp(4.0, 12.0);
+                    let centre = cell.center();
+                    for (w, h) in [(arm * 2.0, 2.0), (2.0, arm * 2.0)] {
+                        let bar = Rectangle {
+                            x: centre.x - w / 2.0,
+                            y: centre.y - h / 2.0,
+                            width: w,
+                            height: h,
+                        };
+                        quad(renderer, bar, p.muted, Color::TRANSPARENT, 0.0);
+                    }
                 }
             }
             // Each child: tinted, outlined, with its corner handle.
