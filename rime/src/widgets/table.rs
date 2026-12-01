@@ -627,8 +627,9 @@ where
                 };
                 draw_text(renderer, &col.header, rect, col.align, palette.muted, font);
             }
-            // A line between each two headings, so the columns read as
-            // columns, and their edges can be found to drag.
+            // A line between each two headings (only there: the rows stay
+            // clean), so the columns read as columns, and their edges can
+            // be found to drag.
             for (left, width) in cols.iter().take(cols.len().saturating_sub(1)) {
                 fill(
                     renderer,
@@ -709,25 +710,6 @@ where
                     bounds.x + bounds.width,
                     y + metrics.row_height,
                     palette.hairline,
-                );
-            }
-            // Faint lines down the body between the columns.
-            let rows_bottom =
-                (body.y + (row1 as f32) * metrics.row_height - offset).min(body.y + body.height);
-            let faint = Color {
-                a: palette.hairline.a * 0.5,
-                ..palette.hairline
-            };
-            for (left, width) in cols.iter().take(cols.len().saturating_sub(1)) {
-                fill(
-                    renderer,
-                    Rectangle {
-                        x: (bounds.x + left + width).floor(),
-                        y: body.y,
-                        width: 1.0,
-                        height: (rows_bottom - body.y).max(0.0),
-                    },
-                    faint,
                 );
             }
             if let Some(y) = drop_line {
