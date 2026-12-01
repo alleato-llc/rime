@@ -8,7 +8,7 @@
 use iced::wgpu;
 use iced::widget::{container, shader};
 use iced::{mouse, Color, Element, Length, Rectangle, Size, Theme};
-use rime::testing::iced_test::Simulator;
+use rime::testing::{render_on, Backend};
 
 #[derive(Debug)]
 struct Halves;
@@ -100,33 +100,17 @@ impl<M> shader::Program<M> for Halves {
 
 #[test]
 fn the_headless_wgpu_renderer_draws_a_custom_shader() {
-    std::env::set_var("ICED_TEST_BACKEND", "wgpu");
+    if !rime::testing::gpu_available() {
+        eprintln!("skipping: no GPU adapter");
+        return;
+    }
     let view: Element<'_, ()> = container(shader(Halves).width(100).height(50))
         .padding(10)
         .width(Length::Fill)
         .height(Length::Fill)
         .style(|_| container::background(Color::WHITE))
         .into();
-    let mut ui = Simulator::with_size(rime::testing::settings(), Size::new(120.0, 70.0), view);
-    let snapshot = ui.snapshot(&Theme::Light).expect("a snapshot");
-    let dir = std::env::temp_dir().join(format!("rime-shader-spike-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let base = dir.join("halves");
-    snapshot.matches_image(&base).expect("written");
-    let written: Vec<_> = std::fs::read_dir(&dir)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .collect();
-    println!("wrote {written:?}");
-    let png = written
-        .iter()
-        .find(|p| p.to_string_lossy().ends_with(".png"))
-        .expect("a PNG");
-    assert!(
-        png.to_string_lossy().ends_with("-wgpu.png"),
-        "rendered by {png:?}, not wgpu"
-    );
-    let image = rime::testing::read_png(png);
+    let image = render_on(Backend::Gpu, view, &Theme::Light, Size::new(120.0, 70.0));
     // Logical pixels to the image's (it is rendered at the display scale).
     let scale = image.width / 120;
     let at = |x: u32, y: u32| {
@@ -134,14 +118,6 @@ fn the_headless_wgpu_renderer_draws_a_custom_shader() {
         let i = ((y * image.width + x) * 4) as usize;
         image.pixels[i..i + 4].to_vec()
     };
-    println!(
-        "{}x{}; margin {:?}, left {:?}, right {:?}",
-        image.width,
-        image.height,
-        at(3, 3),
-        at(30, 35),
-        at(90, 35)
-    );
     assert_eq!(at(3, 3), [255, 255, 255, 255], "the container's background");
     assert_eq!(
         at(115, 65),
