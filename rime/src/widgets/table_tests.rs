@@ -177,3 +177,57 @@ mod resizing {
         assert_eq!(said, [Msg::Select(0)]);
     }
 }
+
+mod reordering {
+    use super::*;
+    use crate::testing::simulator;
+    use iced::{Event, Size};
+
+    #[derive(Debug, Clone, PartialEq)]
+    enum Msg {
+        Select(usize),
+        Move(usize, usize),
+    }
+
+    fn view() -> Element<'static, Msg> {
+        // Header 26 tall, rows 22: row r spans 26 + 22r to 26 + 22(r + 1).
+        table(5, vec![TableColumn::fill("Title")], |r, _| {
+            format!("row {r}")
+        })
+        .on_select(Msg::Select)
+        .on_move(Msg::Move)
+        .into()
+    }
+
+    fn drag(from: Point, to: Point) -> Vec<Msg> {
+        let mut ui = simulator(Size::new(300.0, 200.0), view());
+        ui.point_at(from);
+        let _ = ui.simulate([
+            Event::Mouse(mouse::Event::CursorMoved { position: from }),
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+            Event::Mouse(mouse::Event::CursorMoved { position: to }),
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
+        ]);
+        ui.into_messages().collect()
+    }
+
+    #[test]
+    fn a_row_dragged_and_dropped_asks_to_move() {
+        // Row 0 (y 37) to row 3 (y 103).
+        let said = drag(Point::new(50.0, 37.0), Point::new(50.0, 103.0));
+        assert_eq!(said, [Msg::Select(0), Msg::Move(0, 3)]);
+        // Row 4 up to row 1, and past the last row: the last place.
+        let said = drag(Point::new(50.0, 125.0), Point::new(50.0, 59.0));
+        assert_eq!(said, [Msg::Select(4), Msg::Move(4, 1)]);
+        let said = drag(Point::new(50.0, 37.0), Point::new(50.0, 190.0));
+        assert_eq!(said, [Msg::Select(0), Msg::Move(0, 4)]);
+    }
+
+    #[test]
+    fn a_small_wobble_is_a_click_and_a_drop_in_place_says_nothing() {
+        let said = drag(Point::new(50.0, 37.0), Point::new(50.0, 39.0));
+        assert_eq!(said, [Msg::Select(0)]);
+        let said = drag(Point::new(50.0, 37.0), Point::new(50.0, 46.0));
+        assert_eq!(said, [Msg::Select(0)]);
+    }
+}
