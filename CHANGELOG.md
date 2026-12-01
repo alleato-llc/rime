@@ -7,6 +7,22 @@ so current work lives under **Unreleased**.
 ## [Unreleased]
 
 ### Added
+- **`split`**: two panes and a draggable divider, side by side or stacked;
+  the caller owns the size (of the first or the second pane), and a drag
+  reports the size it asks for, within a range, and its end.
+- **`disclosure`**: a heading with a chevron that folds its content away,
+  with a trailing slot for a count.
+- **`spectrogram`** (`widgets::spectrogram`): a scrolling heat map of
+  level columns through a `Gradient` (magma, inferno, viridis, grayscale,
+  or any stops), drawn by a GPU shader from a caller-owned `History` ring.
+  Only new columns are uploaded; scrolling moves no data. Blank on the
+  software renderer.
+- **`testing`: GPU renders and tolerant goldens.** `render_on(Backend::Gpu,
+  ...)` renders headless on wgpu, which draws `shader` widgets (a test
+  proves it), and `gpu_available` says whether a machine can.
+  `check_golden_within` compares within a `Tolerance` (per-channel
+  difference, a share of pixels, masked rectangles) and writes a diff image
+  on a mismatch.
 - **Pieces promoted from katydid, silverfish and tardigrade**, which each
   carried a private copy:
   - **`testing` feature** (`rime::testing`): headless `render` on the

@@ -2,16 +2,21 @@
 //! render with golden images, and driving it the way a person does. Behind
 //! the `testing` feature; a host turns it on in its `[dev-dependencies]`.
 //!
-//! Everything here renders through `iced_test`'s simulator on iced's software
-//! renderer (tiny-skia), never the GPU: no window opens, nothing needs a
-//! display or a screen-recording permission, and the pixels do not depend on
-//! a graphics driver. The cost is that `canvas` content is not painted
-//! faithfully; see rime's own golden test.
+//! Everything here renders through `iced_test`'s simulator, with no window:
+//! nothing needs a display or a screen-recording permission. By default on
+//! iced's software renderer (tiny-skia), whose pixels do not depend on a
+//! graphics driver; the cost is that `canvas` content is not painted
+//! faithfully, and a custom `shader` not at all. [`render_on`] with
+//! [`Backend::Gpu`] renders on the GPU instead (still headless), for those:
+//! its pixels can differ slightly by driver, so compare them with
+//! [`check_golden_within`] and a [`Tolerance`].
 //!
 //! - [`render`] draws a view to an [`Image`]; [`write_png`] saves it, which is
 //!   all a review capture needs.
 //! - [`check_golden`] compares an image with a committed PNG and, on a
 //!   mismatch, writes `<name>.actual.png` beside it and says where it differs.
+//!   [`check_golden_within`] does the same within a [`Tolerance`], and also
+//!   writes `<name>.diff.png` showing which pixels went past it.
 //! - [`Harness`] is implemented by a test's session (the app plus whatever runs
 //!   its effects) and gives it [`click`](Harness::click),
 //!   [`type_in`](Harness::type_in), [`type_under`](Harness::type_under),
@@ -37,11 +42,56 @@ pub fn settings() -> iced::Settings {
     }
 }
 
+/// Which renderer draws a headless view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Backend {
+    /// iced's software renderer (tiny-skia): the same pixels everywhere.
+    #[default]
+    Software,
+    /// iced's wgpu renderer, offscreen: what draws `shader` widgets.
+    Gpu,
+}
+
+impl Backend {
+    /// The name iced_test knows it by, which is also the suffix of the
+    /// snapshot files it writes.
+    fn name(self) -> &'static str {
+        match self {
+            Backend::Software => "tiny-skia",
+            Backend::Gpu => "wgpu",
+        }
+    }
+}
+
+/// Whether this machine has a GPU the [`Backend::Gpu`] renderer can use. A
+/// test that needs one skips without it (saying so), rather than fail on a
+/// machine without a graphics adapter.
+pub fn gpu_available() -> bool {
+    use iced::wgpu;
+    let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
+        ..wgpu::InstanceDescriptor::default()
+    });
+    iced_test::futures::futures::executor::block_on(
+        instance.request_adapter(&wgpu::RequestAdapterOptions::default()),
+    )
+    .is_ok()
+}
+
 /// A simulator of `view` at `size`, on the software renderer.
 pub fn simulator<'a, M>(size: Size, view: impl Into<Element<'a, M>>) -> Simulator<'a, M> {
+    simulator_on(Backend::Software, size, view)
+}
+
+/// A simulator of `view` at `size`, on `backend`.
+pub fn simulator_on<'a, M>(
+    backend: Backend,
+    size: Size,
+    view: impl Into<Element<'a, M>>,
+) -> Simulator<'a, M> {
     // Chosen through the environment by iced_test, and read when a simulator
     // is made: set it every time, so no test depends on another having run.
-    std::env::set_var("ICED_TEST_BACKEND", "tiny-skia");
+    std::env::set_var("ICED_TEST_BACKEND", backend.name());
     Simulator::with_size(settings(), size, view)
 }
 
@@ -53,9 +103,21 @@ pub struct Image {
     pub height: u32,
 }
 
-/// `view` drawn at `size` logical pixels in `theme`.
+/// `view` drawn at `size` logical pixels in `theme`, in software.
 pub fn render<'a, M>(view: impl Into<Element<'a, M>>, theme: &Theme, size: Size) -> Image {
-    let mut ui = simulator(size, view);
+    render_on(Backend::Software, view, theme, size)
+}
+
+/// `view` drawn at `size` logical pixels in `theme`, on `backend`. The image
+/// is at the display scale iced_test renders at (two device pixels to a
+/// logical one), so its size is a multiple of `size`.
+pub fn render_on<'a, M>(
+    backend: Backend,
+    view: impl Into<Element<'a, M>>,
+    theme: &Theme,
+    size: Size,
+) -> Image {
+    let mut ui = simulator_on(backend, size, view);
     let snapshot = ui.snapshot(theme).expect("the view renders");
     // A snapshot only offers "compare with a file, writing it if absent":
     // have it write a scratch PNG and read the pixels back from that.
@@ -66,8 +128,9 @@ pub fn render<'a, M>(view: impl Into<Element<'a, M>>, theme: &Theme, size: Size)
         COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     let written = scratch.with_file_name(format!(
-        "{}-tiny-skia.png",
-        scratch.file_name().expect("a file name").to_string_lossy()
+        "{}-{}.png",
+        scratch.file_name().expect("a file name").to_string_lossy(),
+        backend.name()
     ));
     let _ = std::fs::remove_file(&written);
     snapshot
@@ -75,7 +138,8 @@ pub fn render<'a, M>(view: impl Into<Element<'a, M>>, theme: &Theme, size: Size)
         .expect("the snapshot is written");
     assert!(
         written.exists(),
-        "expected the software renderer (tiny-skia) to have written {}",
+        "expected the {} renderer to have written {}",
+        backend.name(),
         written.display()
     );
     let image = read_png(&written);
@@ -186,6 +250,163 @@ pub fn check_golden(golden: &Path, actual: &Image, update: bool) -> Result<(), S
                 mismatch.display()
             ))
         }
+    }
+}
+
+/// How far a render may stray from its golden and still match: for GPU
+/// renders, whose pixels can differ slightly between drivers (rounding,
+/// antialiasing, dithering). A real regression (a wrong colour, a missing
+/// part, a shifted edge) moves far more than a tolerance should allow.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Tolerance {
+    /// The largest difference in any one channel (of 255) that still counts
+    /// as the same pixel.
+    pub channel: u8,
+    /// The share of pixels (0.0 to 1.0) allowed past `channel`: stray
+    /// pixels along an edge.
+    pub pixels: f64,
+    /// Rectangles left out, `[left, top, right, bottom]` inclusive, in the
+    /// image's pixels: a clock, a live readout.
+    pub masks: Vec<[u32; 4]>,
+}
+
+/// How `actual` compares with `expected` under `tolerance`: the largest
+/// channel difference anywhere outside the masks, and the pixels past the
+/// tolerance (their count and the box holding them). Same-sized images.
+pub fn compare_within(
+    expected: &Image,
+    actual: &Image,
+    tolerance: &Tolerance,
+) -> (u8, Option<(usize, [u32; 4])>) {
+    let width = actual.width;
+    let masked = |x: u32, y: u32| {
+        tolerance
+            .masks
+            .iter()
+            .any(|[l, t, r, b]| (*l..=*r).contains(&x) && (*t..=*b).contains(&y))
+    };
+    let mut largest = 0u8;
+    let mut count = 0;
+    let (mut left, mut top, mut right, mut bottom) = (u32::MAX, u32::MAX, 0, 0);
+    for (i, (p, q)) in actual
+        .pixels
+        .chunks_exact(4)
+        .zip(expected.pixels.chunks_exact(4))
+        .enumerate()
+    {
+        let (x, y) = (i as u32 % width, i as u32 / width);
+        if masked(x, y) {
+            continue;
+        }
+        let worst = p
+            .iter()
+            .zip(q)
+            .map(|(a, b)| a.abs_diff(*b))
+            .max()
+            .unwrap_or(0);
+        largest = largest.max(worst);
+        if worst > tolerance.channel {
+            count += 1;
+            left = left.min(x);
+            top = top.min(y);
+            right = right.max(x);
+            bottom = bottom.max(y);
+        }
+    }
+    (
+        largest,
+        (count > 0).then_some((count, [left, top, right, bottom])),
+    )
+}
+
+/// [`check_golden`] within a [`Tolerance`]. A mismatch writes
+/// `<golden>.actual.png` and `<golden>.diff.png` (the golden faded to grey,
+/// with every pixel past the tolerance in red and the masks in blue) beside
+/// the golden, and says the largest difference, how many pixels went past
+/// it, and where.
+pub fn check_golden_within(
+    golden: &Path,
+    actual: &Image,
+    update: bool,
+    tolerance: &Tolerance,
+) -> Result<(), String> {
+    let mismatch = golden.with_extension("actual.png");
+    let diff = golden.with_extension("diff.png");
+    let _ = std::fs::remove_file(&mismatch);
+    let _ = std::fs::remove_file(&diff);
+    if update || !golden.exists() {
+        write_png(golden, actual);
+        return Ok(());
+    }
+    let expected = read_png(golden);
+    if (expected.width, expected.height) != (actual.width, actual.height) {
+        write_png(&mismatch, actual);
+        return Err(format!(
+            "is {}x{}, the golden is {}x{}\n    golden: {}\n    actual: {}",
+            actual.width,
+            actual.height,
+            expected.width,
+            expected.height,
+            golden.display(),
+            mismatch.display()
+        ));
+    }
+    let (largest, past) = compare_within(&expected, actual, tolerance);
+    let total = f64::from(actual.width) * f64::from(actual.height);
+    let Some((count, [left, top, right, bottom])) = past else {
+        return Ok(());
+    };
+    if count as f64 <= tolerance.pixels * total {
+        return Ok(());
+    }
+    write_png(&mismatch, actual);
+    write_png(&diff, &diff_image(&expected, actual, tolerance));
+    Err(format!(
+        "{count} pixels ({:.3}%, allowed {:.3}%) differ by more than {} (at most {largest}), within x {left}..={right}, y {top}..={bottom}\n    golden: {}\n    actual: {}\n    diff:   {}",
+        count as f64 * 100.0 / total,
+        tolerance.pixels * 100.0,
+        tolerance.channel,
+        golden.display(),
+        mismatch.display(),
+        diff.display()
+    ))
+}
+
+/// The golden faded to grey, with pixels past the tolerance in red and the
+/// masks tinted blue.
+fn diff_image(expected: &Image, actual: &Image, tolerance: &Tolerance) -> Image {
+    let width = actual.width;
+    let mut pixels = Vec::with_capacity(actual.pixels.len());
+    for (i, (p, q)) in actual
+        .pixels
+        .chunks_exact(4)
+        .zip(expected.pixels.chunks_exact(4))
+        .enumerate()
+    {
+        let (x, y) = (i as u32 % width, i as u32 / width);
+        let masked = tolerance
+            .masks
+            .iter()
+            .any(|[l, t, r, b]| (*l..=*r).contains(&x) && (*t..=*b).contains(&y));
+        let worst = p
+            .iter()
+            .zip(q)
+            .map(|(a, b)| a.abs_diff(*b))
+            .max()
+            .unwrap_or(0);
+        let grey = ((u32::from(q[0]) + u32::from(q[1]) + u32::from(q[2])) / 3 / 3 + 170) as u8;
+        pixels.extend_from_slice(&if masked {
+            [grey / 2, grey / 2, 255, 255]
+        } else if worst > tolerance.channel {
+            [255, 0, 0, 255]
+        } else {
+            [grey, grey, grey, 255]
+        });
+    }
+    Image {
+        pixels,
+        width,
+        height: actual.height,
     }
 }
 

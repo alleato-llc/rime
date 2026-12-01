@@ -12,6 +12,7 @@ mod shot;
 use iced::widget::{column, container, row, Space};
 use iced::{Element, Length, Point, Theme, Vector};
 use rime::theme::{self, ThemeChoice};
+use rime::widgets::spectrogram::{spectrogram, Gradient, History};
 use rime::widgets::{
     autocomplete_field, bit_grid, button, caption, card, checkerboard, context_menu, filmstrip,
     grid, header_row, image_view, labeled, line_chart, meter, path_field, pill, player, rename_bar,
@@ -20,7 +21,9 @@ use rime::widgets::{
     GridCell, GridSelection, LineChart, MenuItem, Readout, Rgba, Scaling, SecretHandle, Series,
     Suggestion, Texture, TooltipPosition, TransportControls,
 };
-use rime::widgets::{banner, empty_state, hex_view, image_view_fitted, notice, Tone};
+use rime::widgets::{
+    banner, disclosure, empty_state, hex_view, image_view_fitted, notice, split, Axis, Fixed, Tone,
+};
 
 // The demo grid's logical size — big enough to show virtualization + scroll.
 const GRID_ROWS: usize = 200;
@@ -89,6 +92,12 @@ struct Gallery {
     // The transport is stateless, so playing and position live here.
     playing: bool,
     progress: f32,
+    // The split is stateless: the sidebar's width lives here.
+    split_width: f32,
+    // Which disclosures are folded.
+    folded: [bool; 2],
+    // The spectrogram's columns, filled once with a made-up sweep.
+    history: History,
     // Uploaded once. Building these in `view` would re-upload every frame on
     // every redraw, which is exactly what Texture's docs warn about.
     frames: Vec<Texture>,
@@ -121,6 +130,24 @@ fn demo_frames() -> Vec<(Vec<u8>, u32, u32)> {
         .collect()
 }
 
+/// A sweep rising and falling over a soft floor, for the spectrogram.
+fn demo_history() -> History {
+    let (rows, columns) = (48, 160);
+    let mut history = History::new(rows, columns);
+    for c in 0..columns {
+        let t = c as f32 / columns as f32;
+        let peak = (0.5 + 0.4 * (t * std::f32::consts::TAU).sin()) * rows as f32;
+        let column: Vec<f32> = (0..rows)
+            .map(|r| {
+                let d = (r as f32 - peak).abs();
+                (1.0 - d / 4.0).max(0.25 - 0.15 * r as f32 / rows as f32)
+            })
+            .collect();
+        history.push(&column);
+    }
+    history
+}
+
 impl Gallery {
     fn new() -> Self {
         let gallery = Self {
@@ -143,6 +170,9 @@ impl Gallery {
             // tinted fill landing on different cells.
             strip_current: 2,
             progress: 0.35,
+            split_width: 160.0,
+            folded: [false, true],
+            history: demo_history(),
             frames: demo_frames()
                 .iter()
                 .map(|(pixels, w, h)| Texture::new(Rgba::new(*w, *h, pixels).expect("sized")))
@@ -174,6 +204,8 @@ enum Message {
     MenuPick,
     StripSelected(usize),
     PlayPause,
+    SplitDrag(f32),
+    Fold(usize),
     Seek(f32),
     Step(i32),
     Segment(usize),
@@ -191,6 +223,8 @@ impl Gallery {
             Message::ToggleTheme => self.choice = self.choice.toggled(),
             Message::Name(s) => self.name = s,
             Message::Amount(v) => self.amount = v,
+            Message::SplitDrag(width) => self.split_width = width,
+            Message::Fold(i) => self.folded[i] = !self.folded[i],
             Message::GridScrolled(offset) => self.grid_offset = offset,
             Message::GridSelected(row, col, extend) => {
                 // The caller owns selection: extend keeps the anchor and moves
@@ -545,6 +579,43 @@ impl Gallery {
                         .seekable(Message::Seek),
                 ))
                 .height(220),
+
+                section("Split"),
+                caption("Two panes and a divider: drag it. The host keeps the size."),
+                iced::widget::container(Element::from(
+                    split(
+                        iced::widget::container(iced::widget::text("Sidebar")).padding(8),
+                        iced::widget::container(iced::widget::text("Content")).padding(8),
+                        Axis::Horizontal,
+                    )
+                    .size(Fixed::First, self.split_width)
+                    .range(80.0, 400.0)
+                    .on_drag(Message::SplitDrag),
+                ))
+                .height(80),
+
+                section("Disclosure"),
+                caption("Headings that fold what is under them. The host keeps which are open."),
+                iced::widget::column![
+                    Element::from(
+                        disclosure(
+                            "Jazz",
+                            !self.folded[0],
+                            Message::Fold(0),
+                            iced::widget::column![iced::widget::text("So What"), iced::widget::text("Freddie Freeloader")],
+                        )
+                        .trailing(iced::widget::text("2").size(12)),
+                    ),
+                    Element::from(
+                        disclosure("Classical", !self.folded[1], Message::Fold(1), iced::widget::text("Aria"))
+                            .trailing(iced::widget::text("1").size(12)),
+                    ),
+                ]
+                .width(260),
+
+                section("Spectrogram"),
+                caption("Columns of levels scrolling in from the right, through a colour map. A GPU shader: blank in software renders."),
+                iced::widget::container(spectrogram(&self.history, &Gradient::magma())).height(120),
 
                 section("Filmstrip"),
                 caption("An ordered sequence to pick from. Selection and current live with the host; click a frame."),
