@@ -99,3 +99,81 @@ fn row_at_is_none_past_the_last_row_or_above_the_body() {
     assert_eq!(t.row_at(0.0, Point::new(5.0, -1.0)), None);
     assert_eq!(t.row_at(0.0, Point::new(5.0, 100.0)), None);
 }
+
+mod resizing {
+    use super::*;
+    use crate::testing::simulator;
+    use iced::{Event, Size};
+
+    #[derive(Debug, Clone, PartialEq)]
+    enum Msg {
+        Resize(usize, f32),
+        Done,
+        Select(usize),
+    }
+
+    fn view() -> Element<'static, Msg> {
+        table(
+            3,
+            vec![
+                TableColumn::fixed("#", 40.0),
+                TableColumn::fill("Title"),
+                TableColumn::fixed("Time", 60.0),
+            ],
+            |_, _| "x".into(),
+        )
+        .on_select(Msg::Select)
+        .on_resize(Msg::Resize)
+        .on_resize_end(|| Msg::Done)
+        .into()
+    }
+
+    /// Press at `from`, move to each of `to`, release; what the table said.
+    fn drag(from: Point, to: &[Point]) -> Vec<Msg> {
+        let mut ui = simulator(Size::new(400.0, 200.0), view());
+        let mut events = vec![
+            Event::Mouse(mouse::Event::CursorMoved { position: from }),
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+        ];
+        events.extend(
+            to.iter()
+                .map(|&position| Event::Mouse(mouse::Event::CursorMoved { position })),
+        );
+        events.push(Event::Mouse(mouse::Event::ButtonReleased(
+            mouse::Button::Left,
+        )));
+        ui.point_at(from);
+        let _ = ui.simulate(events);
+        ui.into_messages().collect()
+    }
+
+    #[test]
+    fn a_fixed_columns_edge_drags_to_a_width_never_under_the_least() {
+        // "#" ends at 40, in the header (26 tall).
+        let said = drag(
+            Point::new(41.0, 10.0),
+            &[Point::new(71.0, 10.0), Point::new(-100.0, 10.0)],
+        );
+        assert_eq!(
+            said,
+            [
+                Msg::Resize(0, 70.0),
+                Msg::Resize(0, MIN_COLUMN_WIDTH),
+                Msg::Done
+            ]
+        );
+    }
+
+    #[test]
+    fn the_fill_columns_edge_and_the_body_do_not_resize() {
+        // Title fills 40..340; its edge is not a grip. "Time" ends at 400.
+        let said = drag(Point::new(340.0, 10.0), &[Point::new(300.0, 10.0)]);
+        assert!(
+            said.iter().all(|m| !matches!(m, Msg::Resize(..))),
+            "{said:?}"
+        );
+        // In the body a press selects, as ever.
+        let said = drag(Point::new(41.0, 40.0), &[Point::new(80.0, 40.0)]);
+        assert_eq!(said, [Msg::Select(0)]);
+    }
+}

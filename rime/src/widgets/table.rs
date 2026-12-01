@@ -13,6 +13,12 @@
 //! row via `on_select`, a double-click via `on_activate`, a right-click via
 //! `on_right_click` (e.g. to anchor a copy/clear context menu); the host
 //! stores whatever it needs and passes it back next render.
+//!
+//! **Resizing.** With [`Table::on_resize`], a fixed column's right edge in
+//! the header drags: the table reports the width asked for (never under
+//! [`MIN_COLUMN_WIDTH`]) as the pointer moves, and [`Table::on_resize_end`]
+//! when it is let go, so the host can show the width live and keep it
+//! once. The widths stay the host's: it passes them back in the columns.
 
 use std::time::Instant;
 
@@ -32,6 +38,10 @@ use super::grid::CellAlign;
 const DOUBLE_CLICK_SECS: f32 = 0.4;
 const TEXT_SIZE: f32 = 13.0;
 const CELL_PAD: f32 = 8.0;
+/// How far either side of a column's edge, in the header, starts a resize.
+pub const RESIZE_GRIP: f32 = 4.0;
+/// The narrowest a resize makes a column.
+pub const MIN_COLUMN_WIDTH: f32 = 24.0;
 
 /// A column's width: a fixed pixel width, or a share of whatever's left after
 /// the fixed columns (evenly split among every `Fill` column — typically
@@ -99,6 +109,9 @@ impl Default for TableMetrics {
 struct State {
     last_click: Option<(Instant, usize)>,
     modifiers: keyboard::Modifiers,
+    /// A column being resized: which, where the press was, and its width
+    /// then.
+    resizing: Option<(usize, f32, f32)>,
 }
 
 type CellFn<'a> = Box<dyn Fn(usize, usize) -> String + 'a>;
@@ -106,6 +119,8 @@ type CellColorFn<'a> = Box<dyn Fn(usize, usize) -> Option<Color> + 'a>;
 type ScrollFn<'a, Message> = Box<dyn Fn(f32) -> Message + 'a>;
 type SelectFn<'a, Message> = Box<dyn Fn(usize) -> Message + 'a>;
 type ActivateFn<'a, Message> = Box<dyn Fn(usize) -> Message + 'a>;
+type ResizeFn<'a, Message> = Box<dyn Fn(usize, f32) -> Message + 'a>;
+type ResizeEndFn<'a, Message> = Box<dyn Fn() -> Message + 'a>;
 
 /// The table widget. Build it with [`table`] and chain the setters; it
 /// converts into an [`Element`] via `From`.
@@ -123,6 +138,8 @@ pub struct Table<'a, Message> {
     on_select: Option<SelectFn<'a, Message>>,
     on_activate: Option<ActivateFn<'a, Message>>,
     on_right_click: Option<SelectFn<'a, Message>>,
+    on_resize: Option<ResizeFn<'a, Message>>,
+    on_resize_end: Option<ResizeEndFn<'a, Message>>,
     width: Length,
     height: Length,
 }
@@ -149,6 +166,8 @@ pub fn table<'a, Message>(
         on_select: None,
         on_activate: None,
         on_right_click: None,
+        on_resize: None,
+        on_resize_end: None,
         width: Length::Fill,
         height: Length::Fill,
     }
@@ -212,6 +231,19 @@ impl<'a, Message> Table<'a, Message> {
         self
     }
 
+    /// Let fixed columns be resized by dragging their right edge in the
+    /// header: `f(column, width)` as the pointer moves.
+    pub fn on_resize(mut self, f: impl Fn(usize, f32) -> Message + 'a) -> Self {
+        self.on_resize = Some(Box::new(f));
+        self
+    }
+
+    /// What to say when a resize is let go.
+    pub fn on_resize_end(mut self, f: impl Fn() -> Message + 'a) -> Self {
+        self.on_resize_end = Some(Box::new(f));
+        self
+    }
+
     pub fn width(mut self, width: impl Into<Length>) -> Self {
         self.width = width.into();
         self
@@ -256,6 +288,23 @@ impl<'a, Message> Table<'a, Message> {
                 (left, w)
             })
             .collect()
+    }
+
+    /// The fixed column whose right edge, in the header, is under
+    /// bounds-relative `position`, when resizing is on.
+    fn grip_at(&self, bounds: Rectangle, position: Point) -> Option<usize> {
+        if self.on_resize.is_none() || position.y < 0.0 || position.y > self.metrics.header_height {
+            return None;
+        }
+        self.column_layout(bounds.width)
+            .iter()
+            .zip(&self.columns)
+            .enumerate()
+            .find(|(_, ((left, width), column))| {
+                matches!(column.width, ColumnWidth::Fixed(_))
+                    && (position.x - (left + width)).abs() <= RESIZE_GRIP
+            })
+            .map(|(i, _)| i)
     }
 
     /// The scrolling body — below the header strip, full width.
@@ -354,6 +403,39 @@ where
                 }
                 shell.capture_event();
             }
+            Event::Mouse(mouse::Event::CursorMoved { position }) => {
+                if let (Some((column, from, width)), Some(on_resize)) =
+                    (state.resizing, &self.on_resize)
+                {
+                    let wanted = (width + position.x - from).max(MIN_COLUMN_WIDTH);
+                    shell.publish(on_resize(column, wanted));
+                    shell.request_redraw();
+                    shell.capture_event();
+                }
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                if state.resizing.take().is_some() {
+                    if let Some(on_end) = &self.on_resize_end {
+                        shell.publish(on_end());
+                    }
+                    shell.capture_event();
+                }
+            }
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+                if cursor
+                    .position_in(bounds)
+                    .and_then(|p| self.grip_at(bounds, p))
+                    .is_some() =>
+            {
+                let at = cursor.position_in(bounds).unwrap_or_default();
+                if let (Some(column), Some(position)) =
+                    (self.grip_at(bounds, at), cursor.position())
+                {
+                    let width = self.column_layout(bounds.width)[column].1;
+                    state.resizing = Some((column, position.x, width));
+                    shell.capture_event();
+                }
+            }
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
                 let Some(position) = cursor.position_in(body) else {
                     return;
@@ -413,13 +495,21 @@ where
 
     fn mouse_interaction(
         &self,
-        _tree: &Tree,
+        tree: &Tree,
         layout: Layout<'_>,
         cursor: mouse::Cursor,
         _viewport: &Rectangle,
         _renderer: &Renderer,
     ) -> mouse::Interaction {
-        if cursor.is_over(self.body(layout.bounds())) {
+        let bounds = layout.bounds();
+        let resizing = tree.state.downcast_ref::<State>().resizing.is_some();
+        let on_grip = cursor
+            .position_in(bounds)
+            .and_then(|p| self.grip_at(bounds, p))
+            .is_some();
+        if resizing || on_grip {
+            mouse::Interaction::ResizingHorizontally
+        } else if cursor.is_over(self.body(bounds)) {
             mouse::Interaction::Pointer
         } else {
             mouse::Interaction::None
