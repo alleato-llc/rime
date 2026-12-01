@@ -741,6 +741,8 @@ impl Gallery {
             let items = vec![
                 MenuItem::action("Copy", Message::MenuPick),
                 MenuItem::action("Paste", Message::MenuPick),
+                // What exists but cannot be done now: shown muted.
+                MenuItem::disabled("Undo"),
                 MenuItem::separator(),
                 MenuItem::submenu(
                     "More…",
