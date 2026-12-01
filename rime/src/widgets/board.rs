@@ -175,6 +175,21 @@ fn track_at(tracks: &[(f32, f32)], at: f32) -> usize {
         .unwrap_or(tracks.len().saturating_sub(1))
 }
 
+/// Where `placement` is on a board of `rows` and `cols` shares that is
+/// `size`, relative to its top-left corner: what a host's tests aim at.
+pub fn area(rows: &[f32], cols: &[f32], size: Size, placement: Placement) -> Rectangle {
+    let b = Board::<()> {
+        rows: rows.to_vec(),
+        cols: cols.to_vec(),
+        placements: Vec::new(),
+        children: Vec::new(),
+        editing: false,
+        on_edit: None,
+        palette: crate::theme::DRACULA,
+    };
+    b.rect(Rectangle::new(Point::ORIGIN, size), &placement)
+}
+
 impl<M> Board<'_, M> {
     fn grid(&self, bounds: Rectangle) -> (Vec<Track>, Vec<Track>) {
         (
