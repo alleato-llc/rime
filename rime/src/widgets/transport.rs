@@ -8,14 +8,160 @@
 //! reports intent. Whether "playing" means a timer, a thread, or a subscription
 //! is the caller's business, and so is what a step or a seek does.
 
-use iced::widget::{column, container, row, slider, text, Space};
-use iced::{Alignment, Border, Element, Length};
+use iced::mouse;
+use iced::widget::canvas::{self, Frame, Geometry, Path};
+use iced::widget::{
+    button as iced_button, canvas as canvas_widget, column, container, row, slider, text, Space,
+};
+use iced::{Alignment, Border, Color, Element, Length, Point, Rectangle, Renderer, Size, Theme};
 
 use crate::theme::tokens;
-use crate::widgets::button;
 
 const READOUT_SIZE: f32 = 11.0;
 const SEEK_HEIGHT: f32 = 4.0;
+/// The play/pause button's diameter, in logical pixels.
+pub const PLAY_SIZE: f32 = 40.0;
+/// The step buttons' diameter.
+pub const STEP_SIZE: f32 = 32.0;
+
+/// The ids of the round buttons, for tests (and assistive tools) to find
+/// them by, since they show glyphs, not words. One transport to a window.
+pub const PLAY_PAUSE: &str = "rime-transport-play-pause";
+pub const STEP_BACK: &str = "rime-transport-step-back";
+pub const STEP_FORWARD: &str = "rime-transport-step-forward";
+
+/// What a round transport button shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Glyph {
+    Play,
+    Pause,
+    Back,
+    Forward,
+}
+
+/// A glyph drawn as shapes, so it is sharp at any size and needs no font.
+struct Drawn {
+    glyph: Glyph,
+    color: Color,
+}
+
+impl<M> canvas::Program<M> for Drawn {
+    type State = ();
+
+    fn draw(
+        &self,
+        _state: &(),
+        renderer: &Renderer,
+        _theme: &Theme,
+        bounds: Rectangle,
+        _cursor: mouse::Cursor,
+    ) -> Vec<Geometry> {
+        let mut frame = Frame::new(renderer, bounds.size());
+        let s = bounds.width.min(bounds.height);
+        let (w, h) = (bounds.width, bounds.height);
+        let triangle = |x0: f32, x1: f32, top: f32, bottom: f32, right: bool| {
+            Path::new(|b| {
+                if right {
+                    b.move_to(Point::new(x0, top));
+                    b.line_to(Point::new(x1, (top + bottom) / 2.0));
+                    b.line_to(Point::new(x0, bottom));
+                } else {
+                    b.move_to(Point::new(x1, top));
+                    b.line_to(Point::new(x0, (top + bottom) / 2.0));
+                    b.line_to(Point::new(x1, bottom));
+                }
+                b.close();
+            })
+        };
+        let bar = |x: f32, y: f32, width: f32, height: f32| {
+            Path::rounded_rectangle(
+                Point::new(x, y),
+                Size::new(width, height),
+                (width / 3.0).into(),
+            )
+        };
+        let (top, bottom) = (h / 2.0 - s * 0.32, h / 2.0 + s * 0.32);
+        match self.glyph {
+            // Optically centred: a triangle's weight sits left of its box.
+            Glyph::Play => frame.fill(
+                &triangle(w / 2.0 - s * 0.24, w / 2.0 + s * 0.34, top, bottom, true),
+                self.color,
+            ),
+            Glyph::Pause => {
+                let (bw, gap) = (s * 0.2, s * 0.14);
+                frame.fill(
+                    &bar(w / 2.0 - gap / 2.0 - bw, top, bw, bottom - top),
+                    self.color,
+                );
+                frame.fill(&bar(w / 2.0 + gap / 2.0, top, bw, bottom - top), self.color);
+            }
+            Glyph::Back | Glyph::Forward => {
+                let right = self.glyph == Glyph::Forward;
+                let (t, b) = (h / 2.0 - s * 0.26, h / 2.0 + s * 0.26);
+                let bw = s * 0.12;
+                let (bar_x, x0, x1) = if right {
+                    (w / 2.0 + s * 0.2, w / 2.0 - s * 0.28, w / 2.0 + s * 0.2)
+                } else {
+                    (
+                        w / 2.0 - s * 0.2 - bw,
+                        w / 2.0 - s * 0.2,
+                        w / 2.0 + s * 0.28,
+                    )
+                };
+                frame.fill(&triangle(x0, x1, t, b, right), self.color);
+                frame.fill(&bar(bar_x, t, bw, b - t), self.color);
+            }
+        }
+        vec![frame.into_geometry()]
+    }
+}
+
+/// A round button of `size` showing `glyph`: filled with the accent when
+/// `primary`, else the palette's quiet fill.
+fn round<'a, M: Clone + 'a>(
+    id: &'static str,
+    glyph: Glyph,
+    size: f32,
+    primary: bool,
+    on_press: M,
+) -> Element<'a, M> {
+    let p = tokens();
+    let ink = if primary {
+        crate::theme::on_fill(p.accent)
+    } else {
+        p.ink
+    };
+    let icon = canvas_widget(Drawn { glyph, color: ink })
+        .width(Length::Fixed(size * 0.5))
+        .height(Length::Fixed(size * 0.5));
+    let button = iced_button(container(icon).center(Length::Fill))
+        .on_press(on_press)
+        .width(Length::Fixed(size))
+        .height(Length::Fixed(size))
+        .padding(0)
+        .style(move |_theme, status| {
+            let hovered = matches!(
+                status,
+                iced_button::Status::Hovered | iced_button::Status::Pressed
+            );
+            let background = match (primary, hovered) {
+                (true, false) => p.accent,
+                (true, true) => crate::theme::mix(p.accent, p.ink, 0.15),
+                (false, false) => p.fill(1.4),
+                (false, true) => p.fill(2.0),
+            };
+            iced_button::Style {
+                background: Some(background.into()),
+                text_color: ink,
+                border: Border {
+                    radius: (size / 2.0).into(),
+                    ..Border::default()
+                },
+                ..iced_button::Style::default()
+            }
+        });
+    container(button).id(iced::widget::Id::new(id)).into()
+}
 
 /// The time details shown beside the controls.
 ///
@@ -96,13 +242,26 @@ pub fn transport<'a, M: Clone + 'a>(
 ) -> Element<'a, M> {
     let p = tokens();
 
+    // Round buttons with drawn glyphs; the middle one shows the *action*:
+    // a paused player offers play.
     let buttons = row![
-        button::secondary("|<", controls.step_back),
-        // The label is the *action*, not the state: a paused player offers Play.
-        button::primary(if playing { "Pause" } else { "Play" }, controls.play_pause),
-        button::secondary(">|", controls.step_forward),
+        round(STEP_BACK, Glyph::Back, STEP_SIZE, false, controls.step_back),
+        round(
+            PLAY_PAUSE,
+            if playing { Glyph::Pause } else { Glyph::Play },
+            PLAY_SIZE,
+            true,
+            controls.play_pause
+        ),
+        round(
+            STEP_FORWARD,
+            Glyph::Forward,
+            STEP_SIZE,
+            false,
+            controls.step_forward
+        ),
     ]
-    .spacing(4)
+    .spacing(8)
     .align_y(Alignment::Center);
 
     let seek: Element<'a, M> = match controls.seek {

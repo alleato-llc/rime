@@ -95,6 +95,8 @@ struct State {
     /// Where the pointer last moved, relative to the board: what a release
     /// is taken at.
     last: Option<Point>,
+    /// Whether Control is held: a click with it is macOS's right-click.
+    control: bool,
 }
 
 type EditFn<'a, M> = Box<dyn Fn(Edit) -> M + 'a>;
@@ -336,6 +338,11 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
         shell: &mut Shell<'_, M>,
         viewport: &Rectangle,
     ) {
+        // Control is followed always, so a click with it is a menu the
+        // moment editing starts.
+        if let Event::Keyboard(iced::keyboard::Event::ModifiersChanged(modifiers)) = event {
+            tree.state.downcast_mut::<State>().control = modifiers.control();
+        }
         if !self.editing {
             tree.state.downcast_mut::<State>().drag = None;
             for ((child, tree), layout) in self
@@ -357,6 +364,21 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
             return;
         };
         let at = cursor.position_in(bounds);
+        // Control-click is macOS's right-click: a menu, not a drag.
+        let menu_click = match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Right)) => true,
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => state.control,
+            _ => false,
+        };
+        if menu_click {
+            if let Some(at) = at {
+                let (row, col) = self.cell_at(local, at);
+                let child = self.child_at(local, at);
+                shell.publish(on_edit(Edit::Menu { child, row, col }));
+                shell.capture_event();
+            }
+            return;
+        }
         match event {
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
                 let Some(at) = at else {
@@ -454,15 +476,6 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                     }
                     shell.capture_event();
                 }
-            }
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Right)) => {
-                let Some(at) = at else {
-                    return;
-                };
-                let (row, col) = self.cell_at(local, at);
-                let child = self.child_at(local, at);
-                shell.publish(on_edit(Edit::Menu { child, row, col }));
-                shell.capture_event();
             }
             _ => {}
         }

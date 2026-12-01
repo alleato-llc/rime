@@ -63,6 +63,12 @@ pub enum Item<M> {
         /// Emitted on pointer-enter so the host can expand this submenu.
         on_hover: M,
     },
+    /// An action that cannot be taken now: shown muted, so the menu says
+    /// what exists, but it does nothing.
+    Disabled {
+        /// The action's label.
+        label: String,
+    },
     /// A horizontal divider between groups of actions.
     Separator,
 }
@@ -101,6 +107,22 @@ impl<M> Item<M> {
         }
     }
 
+    /// An action shown muted that cannot be chosen now.
+    pub fn disabled(label: impl Into<String>) -> Self {
+        Item::Disabled {
+            label: label.into(),
+        }
+    }
+
+    /// An action when `enabled`, else the same label [`Item::disabled`].
+    pub fn action_if(enabled: bool, label: impl Into<String>, on_select: M) -> Self {
+        if enabled {
+            Item::action(label, on_select)
+        } else {
+            Item::disabled(label)
+        }
+    }
+
     /// A divider between groups.
     pub fn separator() -> Self {
         Item::Separator
@@ -113,6 +135,14 @@ impl<M> Item<M> {
             _ => ROW_H,
         }
     }
+}
+
+/// The size of a panel of `items`, as [`render_panel`] lays it out
+/// (approximately: rows are a fixed height).
+pub fn panel_size<M>(items: &[Item<M>]) -> iced::Size {
+    let rows: f32 = items.iter().map(Item::height).sum();
+    let gaps = items.len().saturating_sub(1) as f32;
+    iced::Size::new(PANEL_WIDTH, rows + gaps + 2.0 * PANEL_PAD)
 }
 
 /// One top-level menu: a `title` and the `items` in its dropdown.
@@ -313,6 +343,13 @@ pub(crate) fn render_panel<'a, M: Clone + 'a>(items: &[Item<M>]) -> Element<'a, 
                             .width(Length::Fill),
                     )
                     .on_enter(on_hover.clone()),
+                );
+            }
+            Item::Disabled { label } => {
+                col = col.push(
+                    container(row![text(label.clone()).size(13).color(p.muted)].padding([0, 4]))
+                        .padding([5, 8])
+                        .width(Length::Fill),
                 );
             }
             Item::Separator => {

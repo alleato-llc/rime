@@ -10,9 +10,9 @@
 //! `expanded` (via the row's `on_hover`), exactly as in the menu bar.
 
 use iced::widget::{column, mouse_area, opaque, row, stack, Space};
-use iced::{Element, Length, Point};
+use iced::{Element, Length, Point, Size};
 
-use super::menu::{render_panel, submenu_flyout, Item, PANEL_W};
+use super::menu::{panel_size, render_panel, submenu_flyout, Item, PANEL_W};
 
 /// Overlay a context menu of `items` at `at` (window coordinates) over `base`. A
 /// click on the surrounding backdrop emits `on_dismiss`. Selecting an item emits
@@ -57,3 +57,42 @@ pub fn context_menu<'a, M: Clone + 'a>(
 
     layers.into()
 }
+
+/// Like [`context_menu`], kept inside a `window` of that size: a menu that
+/// would run past the bottom opens upward from `at`, and one past the right
+/// edge, leftward. What a host that knows its window's size should use.
+pub fn context_menu_in<'a, M: Clone + 'a>(
+    base: impl Into<Element<'a, M>>,
+    items: &[Item<M>],
+    at: Point,
+    window: Size,
+    on_dismiss: M,
+) -> Element<'a, M> {
+    context_menu(
+        base,
+        items,
+        place(at, panel_size(items), window),
+        on_dismiss,
+    )
+}
+
+/// Where a panel of `size` opened at `at` goes to stay in `window`: up from
+/// `at` when it would run past the bottom, left when past the right edge,
+/// never past the top or left.
+fn place(at: Point, size: Size, window: Size) -> Point {
+    let x = if at.x + size.width > window.width {
+        (at.x - size.width).max(0.0)
+    } else {
+        at.x
+    };
+    let y = if at.y + size.height > window.height {
+        (at.y - size.height).max(0.0)
+    } else {
+        at.y
+    };
+    Point::new(x, y)
+}
+
+#[cfg(test)]
+#[path = "context_menu_tests.rs"]
+mod tests;

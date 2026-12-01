@@ -154,3 +154,23 @@ fn a_right_click_asks_for_a_menu_saying_what_is_there() {
         })]
     );
 }
+
+#[test]
+fn a_control_click_is_a_right_click() {
+    use iced::keyboard::{Event as Key, Modifiers};
+    let at = Point::new(300.0, 200.0);
+    let events = vec![
+        Event::Keyboard(Key::ModifiersChanged(Modifiers::CTRL)),
+        Event::Mouse(mouse::Event::CursorMoved { position: at }),
+        Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+        Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
+    ];
+    assert_eq!(
+        said(true, events, at),
+        [Msg::Edit(Edit::Menu {
+            child: Some(1),
+            row: 1,
+            col: 1
+        })]
+    );
+}

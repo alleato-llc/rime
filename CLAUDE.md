@@ -101,7 +101,7 @@ commit the new goldens with the change that caused them:
 RIME_UPDATE_GOLDENS=1 cargo test -p rime-demo
 ```
 
-GPU-drawn components (the `spectrogram` shader, and the `bars`, `waveform` and `level_meters` canvases, which software renders do not paint faithfully) are pinned separately, in
+GPU-drawn components (the `spectrogram` shader, and the `bars`, `waveform` and `level_meters` canvases and the transport's drawn play, pause and step glyphs, which software renders do not paint faithfully) are pinned separately, in
 `rime/tests/*.rs` with goldens in `rime/tests/golden/`, rendered headless on
 wgpu (`testing::render_on(Backend::Gpu, ...)`) and compared with
 `check_golden_within` and a small tolerance, since drivers can differ by a
