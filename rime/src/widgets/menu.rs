@@ -137,6 +137,14 @@ impl<M> Item<M> {
     }
 }
 
+/// The size of a panel of `items`, as [`render_panel`] lays it out
+/// (approximately: rows are a fixed height).
+pub fn panel_size<M>(items: &[Item<M>]) -> iced::Size {
+    let rows: f32 = items.iter().map(Item::height).sum();
+    let gaps = items.len().saturating_sub(1) as f32;
+    iced::Size::new(PANEL_WIDTH, rows + gaps + 2.0 * PANEL_PAD)
+}
+
 /// One top-level menu: a `title` and the `items` in its dropdown.
 pub struct Menu<M> {
     /// The bar title (e.g. "File").

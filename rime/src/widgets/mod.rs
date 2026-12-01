@@ -65,7 +65,7 @@ pub use card::card;
 pub use chart::{line_chart, sparkline, LineChart, Series, SparkSeries, Sparkline};
 pub use checkerboard::{checkerboard, checkerboard_sized};
 pub use color_field::color_field;
-pub use context_menu::context_menu;
+pub use context_menu::{context_menu, context_menu_in};
 pub use dialog::dialog;
 pub use disclosure::{disclosure, Disclosure};
 pub use empty_state::{empty_state, EmptyState};
