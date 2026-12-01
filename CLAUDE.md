@@ -46,7 +46,7 @@ text helpers (`grouped`, `hex_dump`).
   `status_bar`, `field`/`labeled`, `segmented`, `path_field`, `meter`, `header`, `section`, `chart`/`line_chart`,
   `select`, `slider`, `color_field`, `tooltip`, `toggle`, `stepper`, `modal`, `dialog`,
   `banner`, `context_menu`, `menu` (`menu_bar` / `menu_bar_with_trailing` + `Submenu`
-  flyouts), `tabs`, `settings`, `split` (two panes and a draggable divider; the host owns the size), `disclosure` (a heading that folds its content), `spectrogram` (a scrolling heat map drawn by a GPU shader from a host-owned `History` ring; blank in software renders), `grid` (virtualized spreadsheet — a custom advanced
+  flyouts), `tabs`, `settings`, `split` (two panes and a draggable divider; the host owns the size), `disclosure` (a heading that folds its content), `spectrogram` (a scrolling heat map drawn by a GPU shader from a host-owned `History` ring; blank in software renders), `bars` (a level per band, now, coloured by height through a `Gradient`), `waveform` (a signal's low and high per slice about a centre line), `level_meter` (`level_meters`: a bar per channel with a peak mark; the three are canvases, tested on the GPU in `rime/tests/signal_visuals.rs`), `grid` (virtualized spreadsheet — a custom advanced
   `Widget`: frozen headers, selection rects, per-cell `Element` overlays, per-column
   widths + resize-drag), `bit_grid` (bit editor), `autocomplete` (`autocomplete_field`
   text input + popup, plus a standalone `suggestion_list` for hosts that float the
@@ -101,7 +101,7 @@ commit the new goldens with the change that caused them:
 RIME_UPDATE_GOLDENS=1 cargo test -p rime-demo
 ```
 
-GPU-drawn components (the `spectrogram` shader) are pinned separately, in
+GPU-drawn components (the `spectrogram` shader, and the `bars`, `waveform` and `level_meters` canvases, which software renders do not paint faithfully) are pinned separately, in
 `rime/tests/*.rs` with goldens in `rime/tests/golden/`, rendered headless on
 wgpu (`testing::render_on(Backend::Gpu, ...)`) and compared with
 `check_golden_within` and a small tolerance, since drivers can differ by a

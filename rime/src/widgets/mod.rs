@@ -9,6 +9,7 @@
 
 mod autocomplete;
 mod banner;
+mod bars;
 mod bit_grid;
 pub mod button;
 mod card;
@@ -26,6 +27,7 @@ mod header;
 mod hex_view;
 pub mod image_view;
 mod input;
+mod level_meter;
 pub mod menu;
 mod meter;
 mod modal;
@@ -51,9 +53,11 @@ mod tabs;
 mod toggle;
 mod tooltip;
 pub mod transport;
+mod waveform;
 
 pub use autocomplete::{autocomplete_field, suggestion_list, Suggestion};
 pub use banner::{banner, notice, Tone};
+pub use bars::bars;
 pub use bit_grid::{bit_grid, BitBand};
 pub use card::card;
 pub use chart::{line_chart, sparkline, LineChart, Series, SparkSeries, Sparkline};
@@ -74,6 +78,7 @@ pub use image_view::{
     image_view, image_view_actual_size, image_view_fitted, Rgba, Scaling, Texture,
 };
 pub use input::text_field;
+pub use level_meter::{level_meters, Level};
 pub use menu::{menu_bar, menu_bar_with_trailing, Item as MenuItem, Menu};
 pub use meter::meter;
 pub use modal::{modal, modal_sized};
@@ -98,3 +103,4 @@ pub use tabs::{reorder_slice, tabs, Reorder, Tab, TabBarStyle, TAB_BAR_HEIGHT};
 pub use toggle::toggle;
 pub use tooltip::{tooltip, Position as TooltipPosition};
 pub use transport::{player, transport, Controls as TransportControls, Readout};
+pub use waveform::waveform;
