@@ -47,6 +47,8 @@ const CELL_PAD: f32 = 8.0;
 pub const RESIZE_GRIP: f32 = 4.0;
 /// How far a pressed row moves before it is being dragged, not clicked.
 pub const DRAG_THRESHOLD: f32 = 4.0;
+/// The least a fill column keeps, when fixed columns crowd it.
+pub const FILL_MIN: f32 = 80.0;
 /// The narrowest a resize makes a column.
 pub const MIN_COLUMN_WIDTH: f32 = 24.0;
 
@@ -153,6 +155,7 @@ pub struct Table<'a, Message> {
     on_resize: Option<ResizeFn<'a, Message>>,
     on_resize_end: Option<ResizeEndFn<'a, Message>>,
     on_move: Option<MoveFn<'a, Message>>,
+    background: Option<Color>,
     width: Length,
     height: Length,
 }
@@ -182,6 +185,7 @@ pub fn table<'a, Message>(
         on_resize: None,
         on_resize_end: None,
         on_move: None,
+        background: None,
         width: Length::Fill,
         height: Length::Fill,
     }
@@ -265,6 +269,13 @@ impl<'a, Message> Table<'a, Message> {
         self
     }
 
+    /// What the table is drawn on: the palette's background unless said;
+    /// a table inside a raised pane passes the pane's colour.
+    pub fn background(mut self, color: Color) -> Self {
+        self.background = Some(color);
+        self
+    }
+
     pub fn width(mut self, width: impl Into<Length>) -> Self {
         self.width = width.into();
         self
@@ -291,8 +302,26 @@ impl<'a, Message> Table<'a, Message> {
             .iter()
             .filter(|c| matches!(c.width, ColumnWidth::Fill))
             .count();
+        // When the fixed columns would leave a fill column less than its
+        // least (or run past the edge), they give way in proportion, never
+        // under MIN_COLUMN_WIDTH, so every column stays in view.
+        let reserved = FILL_MIN * fill_count as f32;
+        let room = (available_width - reserved).max(0.0);
+        let scale = if fixed_total > room && fixed_total > 0.0 {
+            room / fixed_total
+        } else {
+            1.0
+        };
+        let fixed_drawn: f32 = self
+            .columns
+            .iter()
+            .filter_map(|c| match c.width {
+                ColumnWidth::Fixed(w) => Some((w * scale).max(MIN_COLUMN_WIDTH)),
+                ColumnWidth::Fill => None,
+            })
+            .sum();
         let fill_width = if fill_count > 0 {
-            ((available_width - fixed_total) / fill_count as f32).max(20.0)
+            ((available_width - fixed_drawn) / fill_count as f32).max(0.0)
         } else {
             0.0
         };
@@ -301,7 +330,7 @@ impl<'a, Message> Table<'a, Message> {
             .iter()
             .map(|c| {
                 let w = match c.width {
-                    ColumnWidth::Fixed(w) => w,
+                    ColumnWidth::Fixed(w) => (w * scale).max(MIN_COLUMN_WIDTH),
                     ColumnWidth::Fill => fill_width,
                 };
                 let left = x;
@@ -579,7 +608,7 @@ where
         let font = self.font.unwrap_or_else(|| renderer.default_font());
         let cols = self.column_layout(bounds.width);
 
-        fill(renderer, bounds, palette.bg);
+        fill(renderer, bounds, self.background.unwrap_or(palette.bg));
 
         if metrics.header_height > 0.0 {
             let header_rect = Rectangle {
@@ -597,6 +626,20 @@ where
                     height: metrics.header_height,
                 };
                 draw_text(renderer, &col.header, rect, col.align, palette.muted, font);
+            }
+            // A line between each two headings, so the columns read as
+            // columns, and their edges can be found to drag.
+            for (left, width) in cols.iter().take(cols.len().saturating_sub(1)) {
+                fill(
+                    renderer,
+                    Rectangle {
+                        x: (bounds.x + left + width).floor(),
+                        y: bounds.y + 6.0,
+                        width: 1.0,
+                        height: (metrics.header_height - 12.0).max(0.0),
+                    },
+                    palette.hairline,
+                );
             }
             hline(
                 renderer,
@@ -668,6 +711,25 @@ where
                     palette.hairline,
                 );
             }
+            // Faint lines down the body between the columns.
+            let rows_bottom =
+                (body.y + (row1 as f32) * metrics.row_height - offset).min(body.y + body.height);
+            let faint = Color {
+                a: palette.hairline.a * 0.5,
+                ..palette.hairline
+            };
+            for (left, width) in cols.iter().take(cols.len().saturating_sub(1)) {
+                fill(
+                    renderer,
+                    Rectangle {
+                        x: (bounds.x + left + width).floor(),
+                        y: body.y,
+                        width: 1.0,
+                        height: (rows_bottom - body.y).max(0.0),
+                    },
+                    faint,
+                );
+            }
             if let Some(y) = drop_line {
                 fill(
                     renderer,
@@ -726,6 +788,56 @@ fn hline<Renderer: renderer::Renderer>(
     );
 }
 
+/// How wide `content` is, set in the table's text.
+fn width_of<Renderer: text::Renderer>(content: &str, font: Renderer::Font) -> f32 {
+    use iced::advanced::text::Paragraph as _;
+    Renderer::Paragraph::with_text(Text {
+        content,
+        bounds: Size::INFINITE,
+        size: Pixels(TEXT_SIZE),
+        line_height: text::LineHeight::default(),
+        font,
+        align_x: text::Alignment::Left,
+        align_y: alignment::Vertical::Center,
+        shaping: text::Shaping::Advanced,
+        wrapping: text::Wrapping::None,
+    })
+    .min_width()
+}
+
+/// `content`, or as much of it as fits in `room` followed by `…`.
+fn fit<Renderer: text::Renderer>(content: &str, room: f32, font: Renderer::Font) -> String {
+    if width_of::<Renderer>(content, font) <= room {
+        return content.to_string();
+    }
+    let chars: Vec<char> = content.chars().collect();
+    // The longest prefix that fits with the ellipsis: a binary search.
+    let (mut lo, mut hi) = (0, chars.len());
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        let candidate: String = chars[..mid]
+            .iter()
+            .collect::<String>()
+            .trim_end()
+            .to_string()
+            + "…";
+        if width_of::<Renderer>(&candidate, font) <= room {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    if lo == 0 {
+        return String::new();
+    }
+    chars[..lo]
+        .iter()
+        .collect::<String>()
+        .trim_end()
+        .to_string()
+        + "…"
+}
+
 fn draw_text<Renderer: text::Renderer>(
     renderer: &mut Renderer,
     content: &str,
@@ -734,6 +846,11 @@ fn draw_text<Renderer: text::Renderer>(
     color: Color,
     font: Renderer::Font,
 ) {
+    // Text wider than its cell is cut short with an ellipsis, rather than
+    // cut off mid-letter.
+    let room = (rect.width - 2.0 * CELL_PAD).max(0.0);
+    let fitted = fit::<Renderer>(content, room, font);
+    let content = fitted.as_str();
     let (align_x, x) = match align {
         CellAlign::Left => (text::Alignment::Left, rect.x + CELL_PAD),
         CellAlign::Center => (text::Alignment::Center, rect.x + rect.width / 2.0),

@@ -231,3 +231,42 @@ mod reordering {
         assert_eq!(said, [Msg::Select(0)]);
     }
 }
+
+mod fitting {
+    use super::super::{fit, width_of};
+    use iced::Font;
+
+    type R = iced::Renderer;
+
+    #[test]
+    fn text_that_fits_is_left_alone_and_the_rest_ends_in_an_ellipsis() {
+        let font = Font::default();
+        assert_eq!(fit::<R>("So What", 200.0, font), "So What");
+        let cut = fit::<R>("Goldberg Variations: Aria", 80.0, font);
+        assert!(cut.ends_with('…'), "{cut:?}");
+        assert!(cut.starts_with("Gold"), "{cut:?}");
+        assert!(width_of::<R>(&cut, font) <= 80.0, "{cut:?}");
+        // No room even for one letter and the ellipsis: nothing.
+        assert_eq!(fit::<R>("So What", 2.0, font), "");
+    }
+}
+
+#[test]
+fn crowded_fixed_columns_give_way_so_the_fill_column_keeps_its_least() {
+    let t = sample(
+        1,
+        vec![
+            TableColumn::fixed("A", 200.0),
+            TableColumn::fill("B"),
+            TableColumn::fixed("C", 200.0),
+        ],
+    );
+    // 280 wide: 80 for B, the fixed two share 200 in proportion.
+    let cols = t.column_layout(280.0);
+    assert_eq!(cols, vec![(0.0, 100.0), (100.0, 80.0), (180.0, 100.0)]);
+    let (last_left, last_width) = cols[2];
+    assert!(
+        last_left + last_width <= 280.0,
+        "nothing runs past the edge"
+    );
+}
