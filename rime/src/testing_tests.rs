@@ -116,3 +116,72 @@ fn a_tolerant_golden_reports_what_went_past_it_and_draws_where() {
     assert!(!golden.with_extension("diff.png").exists());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Two dropdowns in a short window: one near the top (its menu opens
+/// below) and one near the bottom (its menu opens above).
+struct Picks {
+    top: Option<&'static str>,
+    bottom: Option<&'static str>,
+}
+
+#[derive(Debug, Clone)]
+enum Pick {
+    Top(&'static str),
+    Bottom(&'static str),
+}
+
+const OPTIONS: [&str; 3] = ["One", "Two", "Three"];
+
+impl Harness for Picks {
+    type Message = Pick;
+
+    fn view(&self) -> Element<'_, Pick> {
+        use crate::widgets::{labeled, select};
+        use iced::widget::{column, Space};
+        column![
+            labeled("Top", select(&OPTIONS[..], self.top, Pick::Top)),
+            Space::new().height(iced::Length::Fill),
+            labeled("Bottom", select(&OPTIONS[..], self.bottom, Pick::Bottom)),
+        ]
+        .padding(10)
+        .into()
+    }
+
+    fn send(&mut self, message: Pick) {
+        match message {
+            Pick::Top(o) => self.top = Some(o),
+            Pick::Bottom(o) => self.bottom = Some(o),
+        }
+    }
+
+    fn size(&self) -> Size {
+        Size::new(300.0, 400.0)
+    }
+}
+
+#[test]
+fn a_dropdown_is_picked_from_whichever_way_its_menu_opens() {
+    let mut picks = Picks {
+        top: None,
+        bottom: None,
+    };
+    picks.pick_under("Top", 2);
+    assert_eq!(picks.top, Some("Three"));
+    picks.pick_among_under("Top", 0, 3);
+    assert_eq!(picks.top, Some("One"));
+    // Low in the window, its menu opens above it.
+    for (index, want) in OPTIONS.iter().enumerate() {
+        picks.pick_among_under("Bottom", index, 3);
+        assert_eq!(picks.bottom, Some(*want));
+    }
+}
+
+#[test]
+#[should_panic(expected = "opens above it")]
+fn pick_under_says_when_a_menu_opens_above() {
+    let mut picks = Picks {
+        top: None,
+        bottom: None,
+    };
+    picks.pick_under("Bottom", 0);
+}

@@ -575,8 +575,13 @@ pub trait Harness {
     /// Open the dropdown under `label` and click its `index`-th option. The
     /// menu opens under the field, each option one field-height tall.
     fn pick_under(&mut self, label: &str, index: usize) {
+        let height = self.size().height;
         let sent = self.act(|ui| {
             let field = control_under(ui, label, Control::Select);
+            assert!(
+                opens_below(field, height),
+                "the dropdown under {label:?} opens above it (more room there): use pick_among_under, which knows how many options it has"
+            );
             click_at(ui, field.center());
             let option = Point::new(
                 field.x + 30.0,
@@ -586,6 +591,33 @@ pub trait Harness {
         });
         assert!(sent > 0, "picking option {index} of {label:?} did nothing");
     }
+
+    /// [`pick_under`](Harness::pick_under) for a dropdown of `count`
+    /// options, wherever it opens: iced opens a menu below its field or,
+    /// when there is more room above (a field low in the window), above
+    /// it.
+    fn pick_among_under(&mut self, label: &str, index: usize, count: usize) {
+        assert!(index < count, "option {index} of {count}");
+        let height = self.size().height;
+        let sent = self.act(|ui| {
+            let field = control_under(ui, label, Control::Select);
+            click_at(ui, field.center());
+            let y = if opens_below(field, height) {
+                field.y + field.height * (index as f32 + 1.5)
+            } else {
+                // The menu ends at the field's top.
+                field.y - field.height * ((count - index) as f32 - 0.5)
+            };
+            click_at(ui, Point::new(field.x + 30.0, y));
+        });
+        assert!(sent > 0, "picking option {index} of {label:?} did nothing");
+    }
+}
+
+/// Whether iced opens a dropdown's menu below `field` in a window
+/// `height` tall: when there is more room below than above.
+fn opens_below(field: Rectangle, height: f32) -> bool {
+    height - (field.y + field.height) > field.y
 }
 
 /// What [`Harness::click`] clicks: a text, or a widget id.

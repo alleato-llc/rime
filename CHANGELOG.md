@@ -7,6 +7,11 @@ so current work lives under **Unreleased**.
 ## [Unreleased]
 
 ### Added
+- **`Harness::pick_among_under(label, index, count)`**: picks from a
+  dropdown whichever way its menu opens. iced opens a menu above its field
+  when there is more room there (a field low in the window), where
+  `pick_under` (which assumes below) clicked nothing; `pick_under` now says
+  so instead.
 - **`split`**: two panes and a draggable divider, side by side or stacked;
   the caller owns the size (of the first or the second pane), and a drag
   reports the size it asks for, within a range, and its end.
