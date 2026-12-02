@@ -19,6 +19,7 @@ pub struct Trimmed {
     content: String,
     size: f32,
     color: Color,
+    align: alignment::Horizontal,
 }
 
 /// `content` on one line at `size`, in `color`, trimmed to fit.
@@ -27,10 +28,18 @@ pub fn trimmed(content: impl Into<String>, size: f32, color: Color) -> Trimmed {
         content: content.into(),
         size,
         color,
+        align: alignment::Horizontal::Left,
     }
 }
 
 impl Trimmed {
+    /// Where the line sits across its room: from the left (the default),
+    /// centred, or against the right. Trimmed, it fills the room whichever.
+    pub fn align_x(mut self, align: alignment::Horizontal) -> Self {
+        self.align = align;
+        self
+    }
+
     fn height(&self) -> f32 {
         (self.size * 1.3).ceil()
     }
@@ -78,12 +87,20 @@ where
                 size: Pixels(self.size),
                 line_height: text::LineHeight::default(),
                 font,
-                align_x: text::Alignment::Left,
+                align_x: self.align.into(),
                 align_y: alignment::Vertical::Center,
                 shaping: text::Shaping::Advanced,
                 wrapping: text::Wrapping::None,
             },
-            Point::new(bounds.x, bounds.center_y()),
+            // The point the text is aligned to.
+            Point::new(
+                match self.align {
+                    alignment::Horizontal::Left => bounds.x,
+                    alignment::Horizontal::Center => bounds.center_x(),
+                    alignment::Horizontal::Right => bounds.x + bounds.width,
+                },
+                bounds.center_y(),
+            ),
             self.color,
             *viewport,
         );
@@ -112,5 +129,29 @@ mod tests {
         assert!(cut.ends_with('…') && cut.len() < long.len(), "{cut}");
         assert!(super::super::table::width_at::<R>(&cut, font, 13.0) <= 120.0);
         assert_eq!(fit_at::<R>("Short", 120.0, font, 13.0), "Short");
+    }
+
+    /// Where the ink of a short line falls, as (leftmost, rightmost) columns
+    /// of a 300-wide render.
+    #[cfg(feature = "testing")]
+    fn ink(align: alignment::Horizontal) -> (u32, u32) {
+        let line: Element<'_, ()> = trimmed("Short", 13.0, Color::BLACK).align_x(align).into();
+        let image = crate::testing::render(line, &iced::Theme::Light, Size::new(300.0, 20.0));
+        let (w, h) = (image.width, image.height);
+        let dark = |x: u32, y: u32| image.pixels[((y * w + x) * 4) as usize] < 128;
+        let inked: Vec<u32> = (0..w).filter(|&x| (0..h).any(|y| dark(x, y))).collect();
+        (inked[0] * 300 / w, inked[inked.len() - 1] * 300 / w)
+    }
+
+    #[cfg(feature = "testing")]
+    #[test]
+    fn a_short_line_sits_left_centred_or_right() {
+        use alignment::Horizontal::*;
+        let (l0, _) = ink(Left);
+        let (c0, c1) = ink(Center);
+        let (_, r1) = ink(Right);
+        assert!(l0 < 10, "left starts at the left: {l0}");
+        assert!(r1 > 290, "right ends at the right: {r1}");
+        assert!((c0 + c1).abs_diff(300) < 10, "centred: {c0}..{c1}");
     }
 }
