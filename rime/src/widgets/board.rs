@@ -69,8 +69,10 @@ pub enum Edit {
     },
     /// A line between rows was dragged: the rows' shares asked for.
     Rows(Vec<f32>),
-    /// A line between columns was dragged: the columns' shares asked for.
-    Columns(Vec<f32>),
+    /// A line between columns was dragged in `row` (which shares the
+    /// board's columns): the columns' shares asked for. Which rows follow
+    /// is the host's to say.
+    Columns { row: usize, shares: Vec<f32> },
     /// A line between columns was dragged in a row with its own: that
     /// row's shares asked for.
     RowColumns { row: usize, shares: Vec<f32> },
@@ -85,12 +87,14 @@ pub enum Edit {
 /// What a press started, while editing.
 #[derive(Debug, Clone)]
 enum Drag {
-    /// The line after row or column `index`; `rows` says which, and `row`
-    /// the row whose own columns it divides, if it is one of those; `gap`
-    /// is the space between the tracks it divides.
+    /// The line after row or column `index`; `rows` says which, `at` the
+    /// row it was taken in, and `row` the row whose own columns it divides,
+    /// if it is one of those; `gap` is the space between the tracks it
+    /// divides.
     Line {
         rows: bool,
         index: usize,
+        at: usize,
         row: Option<usize>,
         gap: f32,
         from: f32,
@@ -562,6 +566,7 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                     Some(Drag::Line {
                         rows,
                         index,
+                        at: self.cell_at(local, at).0,
                         row,
                         gap,
                         from: if rows { at.y } else { at.x },
@@ -587,6 +592,7 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                     Some(Drag::Line {
                         rows,
                         index,
+                        at: taken_in,
                         row,
                         gap,
                         from,
@@ -609,7 +615,10 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                         shell.publish(on_edit(match (*rows, *row) {
                             (true, _) => Edit::Rows(new),
                             (false, Some(row)) => Edit::RowColumns { row, shares: new },
-                            (false, None) => Edit::Columns(new),
+                            (false, None) => Edit::Columns {
+                                row: *taken_in,
+                                shares: new,
+                            },
                         }));
                         shell.capture_event();
                     }

@@ -176,7 +176,7 @@ fn a_line_drag_shares_the_space_again() {
     let from = Point::new(203.0, 250.0);
     let to = Point::new(103.0, 250.0);
     let got = said(true, drag(from, to), from);
-    let [Msg::Edit(Edit::Columns(shares))] = got.as_slice() else {
+    let [Msg::Edit(Edit::Columns { row: 1, shares })] = got.as_slice() else {
         panic!("{got:?}");
     };
     assert!((shares[0] - 0.25).abs() < 0.01, "{shares:?}");
