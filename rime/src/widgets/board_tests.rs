@@ -232,3 +232,81 @@ fn a_control_click_is_a_right_click() {
         })]
     );
 }
+
+/// Two rows (1:2) of two columns: the second row flat, with its own
+/// columns (1:3); a child in each of its cells.
+fn styled() -> Element<'static, Msg> {
+    let cell = |row, col| Placement {
+        row,
+        col,
+        rows: 1,
+        cols: 1,
+    };
+    board(
+        vec![1.0, 2.0],
+        vec![1.0, 1.0],
+        [
+            (cell(0, 0), text("A").into()),
+            (cell(0, 1), text("B").into()),
+            (cell(1, 0), text("C").into()),
+            (cell(1, 1), text("D").into()),
+        ],
+    )
+    .flat_rows(vec![false, true])
+    .row_columns(vec![None, Some(vec![1.0, 3.0])])
+    .editing(true)
+    .on_edit(Msg::Edit)
+    .into()
+}
+
+#[test]
+fn a_flat_row_s_children_meet_at_its_own_columns() {
+    let area = |p| {
+        area_styled(
+            &[1.0, 2.0],
+            &[1.0, 1.0],
+            GAP,
+            &[false, true],
+            &[None, Some(vec![1.0, 3.0])],
+            SIZE,
+            p,
+        )
+    };
+    let c = area(Placement {
+        row: 1,
+        col: 0,
+        rows: 1,
+        cols: 1,
+    });
+    let d = area(Placement {
+        row: 1,
+        col: 1,
+        rows: 1,
+        cols: 1,
+    });
+    assert_eq!(c.x + c.width, d.x, "no gap between them");
+    assert!((c.width - SIZE.width / 4.0).abs() < 0.5, "a quarter: {c:?}");
+    // The row above keeps the board's halves.
+    let a = area(Placement {
+        row: 0,
+        col: 0,
+        rows: 1,
+        cols: 1,
+    });
+    assert_eq!(a.width, 200.0);
+}
+
+#[test]
+fn a_row_s_own_line_drags_only_its_columns() {
+    // The line in the flat row is where C meets D: x 101.5.
+    let from = Point::new(101.5, 200.0);
+    let to = Point::new(203.0, 200.0);
+    let mut ui = simulator(SIZE, styled());
+    ui.point_at(from);
+    let _ = ui.simulate(drag(from, to));
+    let said: Vec<Msg> = ui.into_messages().collect();
+    let [Msg::Edit(Edit::RowColumns { row: 1, shares })] = said.as_slice() else {
+        panic!("{said:?}");
+    };
+    assert!((shares[0] - 0.5).abs() < 0.01, "{shares:?}");
+}

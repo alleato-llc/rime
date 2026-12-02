@@ -6,6 +6,11 @@
 //! columns drag to share the space differently (where they run between
 //! children, not through one), and a right-click asks for a menu.
 //!
+//! A row can be flat ([`Board::flat_rows`]: no gap between its cells) and
+//! can share out its columns on its own ([`Board::row_columns`]): the same
+//! number of columns, at its own widths, its lines dragging only its own.
+//! A child spanning several rows takes the board's columns.
+//!
 //! Reach for it for a layout the person arranges: a dashboard, a
 //! player's panes. **State stays with the caller**: the board reports
 //! each [`Edit`] through [`Board::on_edit`] and draws what it is given; it
@@ -66,6 +71,9 @@ pub enum Edit {
     Rows(Vec<f32>),
     /// A line between columns was dragged: the columns' shares asked for.
     Columns(Vec<f32>),
+    /// A line between columns was dragged in a row with its own: that
+    /// row's shares asked for.
+    RowColumns { row: usize, shares: Vec<f32> },
     /// A right-click on a cell, and the child covering it, if any.
     Menu {
         child: Option<usize>,
@@ -77,10 +85,14 @@ pub enum Edit {
 /// What a press started, while editing.
 #[derive(Debug, Clone)]
 enum Drag {
-    /// The line after row or column `index`; `rows` says which.
+    /// The line after row or column `index`; `rows` says which, and `row`
+    /// the row whose own columns it divides, if it is one of those; `gap`
+    /// is the space between the tracks it divides.
     Line {
         rows: bool,
         index: usize,
+        row: Option<usize>,
+        gap: f32,
         from: f32,
         shares: Vec<f32>,
     },
@@ -138,6 +150,10 @@ pub struct Board<'a, M> {
     on_edit: Option<EditFn<'a, M>>,
     palette: crate::theme::Palette,
     gap: f32,
+    /// Per row: whether it is flat.
+    flat: Vec<bool>,
+    /// Per row: its own columns' shares, if it has them.
+    own: Vec<Option<Vec<f32>>>,
 }
 
 /// A board of `rows` and `cols` (each a share of the space; they are
@@ -157,6 +173,8 @@ pub fn board<'a, M: 'a>(
         on_edit: None,
         palette: tokens(),
         gap: GAP,
+        flat: Vec::new(),
+        own: Vec::new(),
     }
 }
 
@@ -170,6 +188,20 @@ impl<'a, M> Board<'a, M> {
     /// The space between cells, in logical pixels ([`GAP`] unless said).
     pub fn gap(mut self, gap: f32) -> Self {
         self.gap = gap.max(0.0);
+        self
+    }
+
+    /// Which rows are flat: no gap between their cells, so their children
+    /// meet. One for each row (missing ones are not).
+    pub fn flat_rows(mut self, flat: Vec<bool>) -> Self {
+        self.flat = flat;
+        self
+    }
+
+    /// Each row's own columns' shares, or `None` for the board's. One for
+    /// each row (missing ones take the board's).
+    pub fn row_columns(mut self, own: Vec<Option<Vec<f32>>>) -> Self {
+        self.own = own;
         self
     }
 
@@ -216,6 +248,20 @@ fn track_at(tracks: &[(f32, f32)], at: f32, gap: f32) -> usize {
 /// apart, that is `size`, relative to its top-left corner: what a host's
 /// tests aim at.
 pub fn area(rows: &[f32], cols: &[f32], gap: f32, size: Size, placement: Placement) -> Rectangle {
+    area_styled(rows, cols, gap, &[], &[], size, placement)
+}
+
+/// [`area`] on a board with flat rows and rows with their own columns, as
+/// [`Board::flat_rows`] and [`Board::row_columns`] take them.
+pub fn area_styled(
+    rows: &[f32],
+    cols: &[f32],
+    gap: f32,
+    flat: &[bool],
+    own: &[Option<Vec<f32>>],
+    size: Size,
+    placement: Placement,
+) -> Rectangle {
     let b = Board::<()> {
         rows: rows.to_vec(),
         cols: cols.to_vec(),
@@ -225,6 +271,8 @@ pub fn area(rows: &[f32], cols: &[f32], gap: f32, size: Size, placement: Placeme
         on_edit: None,
         palette: crate::theme::DRACULA,
         gap,
+        flat: flat.to_vec(),
+        own: own.to_vec(),
     };
     b.rect(Rectangle::new(Point::ORIGIN, size), &placement)
 }
@@ -237,9 +285,40 @@ impl<M> Board<'_, M> {
         )
     }
 
-    /// A placement's rectangle, relative to the board.
+    fn is_flat(&self, row: usize) -> bool {
+        self.flat.get(row).copied().unwrap_or(false)
+    }
+
+    /// Row `row`'s own columns' shares, if it has them.
+    fn own_columns(&self, row: usize) -> Option<&Vec<f32>> {
+        self.own.get(row).and_then(Option::as_ref)
+    }
+
+    /// The gap between the columns in row `row`.
+    fn gap_in(&self, row: usize) -> f32 {
+        if self.is_flat(row) {
+            0.0
+        } else {
+            self.gap
+        }
+    }
+
+    /// The columns as row `row` has them: its own shares or the board's,
+    /// with its gap.
+    fn cols_in(&self, bounds: Rectangle, row: usize) -> Vec<Track> {
+        let shares = self.own_columns(row).unwrap_or(&self.cols);
+        tracks(shares, bounds.width, self.gap_in(row))
+    }
+
+    /// A placement's rectangle, relative to the board. One row tall, it
+    /// takes that row's columns; taller, the board's.
     fn rect(&self, bounds: Rectangle, p: &Placement) -> Rectangle {
-        let (rows, cols) = self.grid(bounds);
+        let (rows, board_cols) = self.grid(bounds);
+        let cols = if p.rows == 1 {
+            self.cols_in(bounds, p.row)
+        } else {
+            board_cols
+        };
         let span = |t: &[(f32, f32)], from: usize, n: usize| {
             let first = t.get(from).copied().unwrap_or_default();
             let last = t
@@ -259,11 +338,10 @@ impl<M> Board<'_, M> {
     }
 
     fn cell_at(&self, bounds: Rectangle, at: Point) -> (usize, usize) {
-        let (rows, cols) = self.grid(bounds);
-        (
-            track_at(&rows, at.y, self.gap),
-            track_at(&cols, at.x, self.gap),
-        )
+        let (rows, _) = self.grid(bounds);
+        let row = track_at(&rows, at.y, self.gap);
+        let col = track_at(&self.cols_in(bounds, row), at.x, self.gap_in(row));
+        (row, col)
     }
 
     fn child_at(&self, bounds: Rectangle, at: Point) -> Option<usize> {
@@ -272,22 +350,31 @@ impl<M> Board<'_, M> {
             .position(|p| self.rect(bounds, p).contains(at))
     }
 
-    /// The line under `at`: (between rows, after which track). Only where
-    /// it runs between children: inside one, a press is the child's.
-    fn line_at(&self, bounds: Rectangle, at: Point) -> Option<(bool, usize)> {
-        if self.child_at(bounds, at).is_some() {
+    /// The line under `at`: between rows or not, after which track, and the
+    /// row whose own columns it divides, if so. A line between rows, or
+    /// between columns in a row with a gap, only where it runs between
+    /// children (inside one, a press is the child's); in a flat row, where
+    /// children meet, at the edge between them.
+    fn line_at(&self, bounds: Rectangle, at: Point) -> Option<(bool, usize, Option<usize>)> {
+        let (rows, _) = self.grid(bounds);
+        let row = track_at(&rows, at.y, self.gap);
+        let flat = self.is_flat(row);
+        if !flat && self.child_at(bounds, at).is_some() {
             return None;
         }
-        let (rows, cols) = self.grid(bounds);
-        let gap = self.gap;
-        let near = |t: &[(f32, f32)], v: f32| {
+        let near = |t: &[(f32, f32)], v: f32, gap: f32| {
             t.iter()
                 .take(t.len().saturating_sub(1))
                 .position(|(start, size)| (v - (start + size + gap / 2.0)).abs() <= LINE_GRIP)
         };
-        near(&rows, at.y)
-            .map(|i| (true, i))
-            .or_else(|| near(&cols, at.x).map(|i| (false, i)))
+        let between_rows = (!flat || self.child_at(bounds, at).is_none())
+            .then(|| near(&rows, at.y, self.gap))
+            .flatten();
+        between_rows.map(|i| (true, i, None)).or_else(|| {
+            let cols = self.cols_in(bounds, row);
+            near(&cols, at.x, self.gap_in(row))
+                .map(|i| (false, i, self.own_columns(row).map(|_| row)))
+        })
     }
 
     /// The child whose edge or corner is under `at`, and which edges.
@@ -460,22 +547,31 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                 let Some(at) = at else {
                     return;
                 };
-                state.drag = if let Some((child, edges)) = self.edge_at(local, at) {
+                state.drag = if let Some((rows, index, row)) = self.line_at(local, at) {
+                    let (shares, gap) = match (rows, row) {
+                        (true, _) => (self.rows.clone(), self.gap),
+                        (false, Some(r)) => (
+                            self.own_columns(r).cloned().unwrap_or_default(),
+                            self.gap_in(r),
+                        ),
+                        (false, None) => {
+                            let r = self.cell_at(local, at).0;
+                            (self.cols.clone(), self.gap_in(r))
+                        }
+                    };
+                    Some(Drag::Line {
+                        rows,
+                        index,
+                        row,
+                        gap,
+                        from: if rows { at.y } else { at.x },
+                        shares,
+                    })
+                } else if let Some((child, edges)) = self.edge_at(local, at) {
                     Some(Drag::Resize {
                         child,
                         edges,
                         asked: self.placements[child],
-                    })
-                } else if let Some((rows, index)) = self.line_at(local, at) {
-                    Some(Drag::Line {
-                        rows,
-                        index,
-                        from: if rows { at.y } else { at.x },
-                        shares: if rows {
-                            self.rows.clone()
-                        } else {
-                            self.cols.clone()
-                        },
                     })
                 } else {
                     self.child_at(local, at)
@@ -491,6 +587,8 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                     Some(Drag::Line {
                         rows,
                         index,
+                        row,
+                        gap,
                         from,
                         shares,
                     }) => {
@@ -500,7 +598,7 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                             (local.width, at.x)
                         };
                         let n = shares.len();
-                        let usable = (length - self.gap * (n - 1) as f32).max(1.0);
+                        let usable = (length - *gap * (n - 1) as f32).max(1.0);
                         let total: f32 = shares.iter().sum::<f32>().max(f32::EPSILON);
                         let mut new: Vec<f32> = shares.iter().map(|s| s / total).collect();
                         let pair = new[*index] + new[*index + 1];
@@ -508,10 +606,10 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                         let first = (new[*index] + moved).clamp(LEAST, pair - LEAST);
                         new[*index] = first;
                         new[*index + 1] = pair - first;
-                        shell.publish(on_edit(if *rows {
-                            Edit::Rows(new)
-                        } else {
-                            Edit::Columns(new)
+                        shell.publish(on_edit(match (*rows, *row) {
+                            (true, _) => Edit::Rows(new),
+                            (false, Some(row)) => Edit::RowColumns { row, shares: new },
+                            (false, None) => Edit::Columns(new),
                         }));
                         shell.capture_event();
                     }
@@ -595,14 +693,14 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
         let Some(at) = cursor.position_in(bounds) else {
             return mouse::Interaction::None;
         };
-        if let Some((_, edges)) = self.edge_at(local, at) {
-            edges.interaction()
-        } else if let Some((rows, _)) = self.line_at(local, at) {
+        if let Some((rows, _, _)) = self.line_at(local, at) {
             if rows {
                 mouse::Interaction::ResizingVertically
             } else {
                 mouse::Interaction::ResizingHorizontally
             }
+        } else if let Some((_, edges)) = self.edge_at(local, at) {
+            edges.interaction()
         } else if self.child_at(local, at).is_some() {
             mouse::Interaction::Grab
         } else {
