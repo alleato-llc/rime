@@ -2,11 +2,13 @@
 //! rather than wrapping or running past its edge: a title in a narrow pane.
 //!
 //! It takes the width it is given (it fills) and one line's height, and is
-//! drawn in the renderer's own font, so it trims where it is drawn.
+//! drawn in the renderer's own font, so it trims where it is drawn. It
+//! reports its whole text to operations, so tests and assistive tools find
+//! it by what it says, not by what fits.
 
 use iced::advanced::layout::{Layout, Limits, Node};
 use iced::advanced::text::{self, Text};
-use iced::advanced::widget::Tree;
+use iced::advanced::widget::{Operation, Tree};
 use iced::advanced::{renderer, Widget};
 use iced::{alignment, mouse, Color, Element, Length, Pixels, Point, Rectangle, Size};
 
@@ -44,6 +46,16 @@ where
 
     fn layout(&mut self, _tree: &mut Tree, _renderer: &Renderer, limits: &Limits) -> Node {
         Node::new(limits.resolve(Length::Fill, Length::Fixed(self.height()), Size::ZERO))
+    }
+
+    fn operate(
+        &mut self,
+        _tree: &mut Tree,
+        layout: Layout<'_>,
+        _renderer: &Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        operation.text(None, layout.bounds(), &self.content);
     }
 
     fn draw(
