@@ -790,12 +790,17 @@ fn hline<Renderer: renderer::Renderer>(
 }
 
 /// How wide `content` is, set in the table's text.
-fn width_of<Renderer: text::Renderer>(content: &str, font: Renderer::Font) -> f32 {
+/// How wide `content` is, on one line, at `size`.
+pub(crate) fn width_at<Renderer: text::Renderer>(
+    content: &str,
+    font: Renderer::Font,
+    size: f32,
+) -> f32 {
     use iced::advanced::text::Paragraph as _;
     Renderer::Paragraph::with_text(Text {
         content,
         bounds: Size::INFINITE,
-        size: Pixels(TEXT_SIZE),
+        size: Pixels(size),
         line_height: text::LineHeight::default(),
         font,
         align_x: text::Alignment::Left,
@@ -808,7 +813,18 @@ fn width_of<Renderer: text::Renderer>(content: &str, font: Renderer::Font) -> f3
 
 /// `content`, or as much of it as fits in `room` followed by `…`.
 fn fit<Renderer: text::Renderer>(content: &str, room: f32, font: Renderer::Font) -> String {
-    if width_of::<Renderer>(content, font) <= room {
+    fit_at::<Renderer>(content, room, font, TEXT_SIZE)
+}
+
+/// [`fit`] at any size.
+pub(crate) fn fit_at<Renderer: text::Renderer>(
+    content: &str,
+    room: f32,
+    font: Renderer::Font,
+    size: f32,
+) -> String {
+    let width_of = |c: &str, f| width_at::<Renderer>(c, f, size);
+    if width_of(content, font) <= room {
         return content.to_string();
     }
     let chars: Vec<char> = content.chars().collect();
@@ -822,7 +838,7 @@ fn fit<Renderer: text::Renderer>(content: &str, room: f32, font: Renderer::Font)
             .trim_end()
             .to_string()
             + "…";
-        if width_of::<Renderer>(&candidate, font) <= room {
+        if width_of(&candidate, font) <= room {
             lo = mid;
         } else {
             hi = mid - 1;

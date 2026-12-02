@@ -235,7 +235,7 @@ mod reordering {
 }
 
 mod fitting {
-    use super::super::{fit, width_of};
+    use super::super::{fit, width_at, TEXT_SIZE};
     use iced::Font;
 
     type R = iced::Renderer;
@@ -247,7 +247,7 @@ mod fitting {
         let cut = fit::<R>("Goldberg Variations: Aria", 80.0, font);
         assert!(cut.ends_with('…'), "{cut:?}");
         assert!(cut.starts_with("Gold"), "{cut:?}");
-        assert!(width_of::<R>(&cut, font) <= 80.0, "{cut:?}");
+        assert!(width_at::<R>(&cut, font, TEXT_SIZE) <= 80.0, "{cut:?}");
         // No room even for one letter and the ellipsis: nothing.
         assert_eq!(fit::<R>("So What", 2.0, font), "");
     }

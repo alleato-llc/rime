@@ -54,6 +54,7 @@ mod tabs;
 mod toggle;
 mod tooltip;
 pub mod transport;
+pub mod trimmed;
 mod waveform;
 
 pub use autocomplete::{autocomplete_field, suggestion_list, Suggestion};
@@ -108,4 +109,5 @@ pub use transport::{
     buttons as transport_buttons, player, seek_bar, transport, volume_control,
     Controls as TransportControls, Readout,
 };
+pub use trimmed::{trimmed, Trimmed};
 pub use waveform::waveform;
