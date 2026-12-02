@@ -69,8 +69,18 @@ fn drag(from: Point, to: Point) -> Vec<Event> {
 
 #[test]
 fn tracks_share_the_length_with_a_gap_between() {
-    assert_eq!(tracks(&[1.0, 1.0], 406.0), [(0.0, 200.0), (206.0, 200.0)]);
-    assert_eq!(tracks(&[1.0, 2.0], 306.0), [(0.0, 100.0), (106.0, 200.0)]);
+    assert_eq!(
+        tracks(&[1.0, 1.0], 406.0, GAP),
+        [(0.0, 200.0), (206.0, 200.0)]
+    );
+    assert_eq!(
+        tracks(&[1.0, 2.0], 306.0, GAP),
+        [(0.0, 100.0), (106.0, 200.0)]
+    );
+    assert_eq!(
+        tracks(&[1.0, 1.0], 420.0, 20.0),
+        [(0.0, 200.0), (220.0, 200.0)]
+    );
 }
 
 #[test]
@@ -98,16 +108,64 @@ fn a_child_dropped_on_another_cell_says_so() {
 }
 
 #[test]
-fn a_corner_drag_asks_for_a_span() {
-    // The first child's corner is at (200, 100).
+fn a_corner_drag_asks_for_a_placement() {
+    // The first child's bottom-right corner is at (200, 100).
     let from = Point::new(195.0, 95.0);
     let to = Point::new(150.0, 250.0);
     assert_eq!(
         said(true, drag(from, to), from),
-        [Msg::Edit(Edit::Span {
+        [Msg::Edit(Edit::Place {
             child: 0,
+            row: 0,
+            col: 0,
             rows: 2,
             cols: 1
+        })]
+    );
+}
+
+#[test]
+fn any_edge_drags() {
+    // The right child's left edge (x 206), dragged into the first column.
+    let from = Point::new(209.0, 200.0);
+    let to = Point::new(50.0, 200.0);
+    assert_eq!(
+        said(true, drag(from, to), from),
+        [Msg::Edit(Edit::Place {
+            child: 1,
+            row: 0,
+            col: 0,
+            rows: 2,
+            cols: 2
+        })]
+    );
+    // Its top edge, down a row: it keeps at least one.
+    let from = Point::new(300.0, 3.0);
+    let to = Point::new(300.0, 280.0);
+    assert_eq!(
+        said(true, drag(from, to), from),
+        [Msg::Edit(Edit::Place {
+            child: 1,
+            row: 1,
+            col: 1,
+            rows: 1,
+            cols: 1
+        })]
+    );
+}
+
+#[test]
+fn a_line_inside_a_child_is_the_child_s() {
+    // The line between the rows runs through the right child at y 103: a
+    // press there moves the child, not the line.
+    let from = Point::new(300.0, 103.0);
+    let to = Point::new(50.0, 200.0);
+    assert_eq!(
+        said(true, drag(from, to), from),
+        [Msg::Edit(Edit::Move {
+            child: 1,
+            row: 1,
+            col: 0
         })]
     );
 }

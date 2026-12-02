@@ -104,5 +104,8 @@ pub use table::{table, ColumnWidth, Table, TableColumn, TableMetrics};
 pub use tabs::{reorder_slice, tabs, Reorder, Tab, TabBarStyle, TAB_BAR_HEIGHT};
 pub use toggle::toggle;
 pub use tooltip::{tooltip, Position as TooltipPosition};
-pub use transport::{player, transport, Controls as TransportControls, Readout};
+pub use transport::{
+    buttons as transport_buttons, player, seek_bar, transport, volume_control,
+    Controls as TransportControls, Readout,
+};
 pub use waveform::waveform;

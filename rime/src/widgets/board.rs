@@ -1,9 +1,10 @@
 //! A board: children placed on a grid of rows and columns, each row and
 //! column a share of the space, each child in a cell or spanning several.
 //! With [`Board::editing`] on, the children are frozen and the board is
-//! rearranged instead: a child drags to another cell, its corner handle
-//! drags to span more or fewer cells, the lines between rows and columns
-//! drag to share the space differently, and a right-click asks for a menu.
+//! rearranged instead: a child drags to another cell, any of its edges or
+//! corners drags to cover more or fewer cells, the lines between rows and
+//! columns drag to share the space differently (where they run between
+//! children, not through one), and a right-click asks for a menu.
 //!
 //! Reach for it for a layout the person arranges: a dashboard, a
 //! player's panes. **State stays with the caller**: the board reports
@@ -23,12 +24,14 @@ use iced::{
 
 use crate::theme::tokens;
 
-/// The space between cells, in logical pixels.
+/// The space between cells, in logical pixels, unless [`Board::gap`] says.
 pub const GAP: f32 = 6.0;
 /// How far from a line between rows or columns a press drags it.
 pub const LINE_GRIP: f32 = 5.0;
-/// The side of a child's corner handle, while editing.
-pub const HANDLE: f32 = 14.0;
+/// The side of the handles at a child's corners, while editing.
+pub const HANDLE: f32 = 10.0;
+/// How far in from a child's edge a press drags that edge.
+pub const EDGE: f32 = 8.0;
 /// The least share a drag leaves a row or column; the host may keep more.
 const LEAST: f32 = 0.05;
 
@@ -51,9 +54,11 @@ pub enum Edit {
         row: usize,
         col: usize,
     },
-    /// A child's corner was dragged: the span asked for.
-    Span {
+    /// A child's edge or corner was dragged: the cells asked for.
+    Place {
         child: usize,
+        row: usize,
+        col: usize,
         rows: usize,
         cols: usize,
     },
@@ -83,10 +88,32 @@ enum Drag {
         child: usize,
         over: Option<(usize, usize)>,
     },
-    Span {
+    /// A child's edges being dragged, and the placement last asked for.
+    Resize {
         child: usize,
-        asked: (usize, usize),
+        edges: Edges,
+        asked: Placement,
     },
+}
+
+/// Which of a child's edges a press took.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Edges {
+    top: bool,
+    bottom: bool,
+    left: bool,
+    right: bool,
+}
+
+impl Edges {
+    fn interaction(self) -> mouse::Interaction {
+        match (self.top || self.bottom, self.left || self.right) {
+            (true, true) if self.top == self.left => mouse::Interaction::ResizingDiagonallyDown,
+            (true, true) => mouse::Interaction::ResizingDiagonallyUp,
+            (true, false) => mouse::Interaction::ResizingVertically,
+            _ => mouse::Interaction::ResizingHorizontally,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -110,6 +137,7 @@ pub struct Board<'a, M> {
     editing: bool,
     on_edit: Option<EditFn<'a, M>>,
     palette: crate::theme::Palette,
+    gap: f32,
 }
 
 /// A board of `rows` and `cols` (each a share of the space; they are
@@ -128,6 +156,7 @@ pub fn board<'a, M: 'a>(
         editing: false,
         on_edit: None,
         palette: tokens(),
+        gap: GAP,
     }
 }
 
@@ -135,6 +164,12 @@ impl<'a, M> Board<'a, M> {
     /// Freeze the children and let the board be rearranged.
     pub fn editing(mut self, editing: bool) -> Self {
         self.editing = editing;
+        self
+    }
+
+    /// The space between cells, in logical pixels ([`GAP`] unless said).
+    pub fn gap(mut self, gap: f32) -> Self {
+        self.gap = gap.max(0.0);
         self
     }
 
@@ -148,10 +183,10 @@ impl<'a, M> Board<'a, M> {
 /// A row's or column's start and length.
 type Track = (f32, f32);
 
-/// Each track's (start, length) along `length`, with [`GAP`] between.
-fn tracks(shares: &[f32], length: f32) -> Vec<(f32, f32)> {
+/// Each track's (start, length) along `length`, with `gap` between.
+fn tracks(shares: &[f32], length: f32, gap: f32) -> Vec<(f32, f32)> {
     let n = shares.len().max(1);
-    let usable = (length - GAP * (n - 1) as f32).max(0.0);
+    let usable = (length - gap * (n - 1) as f32).max(0.0);
     let total: f32 = shares.iter().map(|s| s.max(0.0)).sum();
     let mut at = 0.0;
     shares
@@ -163,23 +198,24 @@ fn tracks(shares: &[f32], length: f32) -> Vec<(f32, f32)> {
                 usable / n as f32
             };
             let track = (at, size);
-            at += size + GAP;
+            at += size + gap;
             track
         })
         .collect()
 }
 
 /// The track `at` (along the axis, from its start) is in, or the nearest.
-fn track_at(tracks: &[(f32, f32)], at: f32) -> usize {
+fn track_at(tracks: &[(f32, f32)], at: f32, gap: f32) -> usize {
     tracks
         .iter()
-        .position(|(start, size)| at < start + size + GAP / 2.0)
+        .position(|(start, size)| at < start + size + gap / 2.0)
         .unwrap_or(tracks.len().saturating_sub(1))
 }
 
-/// Where `placement` is on a board of `rows` and `cols` shares that is
-/// `size`, relative to its top-left corner: what a host's tests aim at.
-pub fn area(rows: &[f32], cols: &[f32], size: Size, placement: Placement) -> Rectangle {
+/// Where `placement` is on a board of `rows` and `cols` shares, `gap`
+/// apart, that is `size`, relative to its top-left corner: what a host's
+/// tests aim at.
+pub fn area(rows: &[f32], cols: &[f32], gap: f32, size: Size, placement: Placement) -> Rectangle {
     let b = Board::<()> {
         rows: rows.to_vec(),
         cols: cols.to_vec(),
@@ -188,6 +224,7 @@ pub fn area(rows: &[f32], cols: &[f32], size: Size, placement: Placement) -> Rec
         editing: false,
         on_edit: None,
         palette: crate::theme::DRACULA,
+        gap,
     };
     b.rect(Rectangle::new(Point::ORIGIN, size), &placement)
 }
@@ -195,8 +232,8 @@ pub fn area(rows: &[f32], cols: &[f32], size: Size, placement: Placement) -> Rec
 impl<M> Board<'_, M> {
     fn grid(&self, bounds: Rectangle) -> (Vec<Track>, Vec<Track>) {
         (
-            tracks(&self.rows, bounds.height),
-            tracks(&self.cols, bounds.width),
+            tracks(&self.rows, bounds.height, self.gap),
+            tracks(&self.cols, bounds.width, self.gap),
         )
     }
 
@@ -223,7 +260,10 @@ impl<M> Board<'_, M> {
 
     fn cell_at(&self, bounds: Rectangle, at: Point) -> (usize, usize) {
         let (rows, cols) = self.grid(bounds);
-        (track_at(&rows, at.y), track_at(&cols, at.x))
+        (
+            track_at(&rows, at.y, self.gap),
+            track_at(&cols, at.x, self.gap),
+        )
     }
 
     fn child_at(&self, bounds: Rectangle, at: Point) -> Option<usize> {
@@ -232,27 +272,63 @@ impl<M> Board<'_, M> {
             .position(|p| self.rect(bounds, p).contains(at))
     }
 
-    /// The line under `at`: (between rows, after which track).
+    /// The line under `at`: (between rows, after which track). Only where
+    /// it runs between children: inside one, a press is the child's.
     fn line_at(&self, bounds: Rectangle, at: Point) -> Option<(bool, usize)> {
+        if self.child_at(bounds, at).is_some() {
+            return None;
+        }
         let (rows, cols) = self.grid(bounds);
+        let gap = self.gap;
         let near = |t: &[(f32, f32)], v: f32| {
             t.iter()
                 .take(t.len().saturating_sub(1))
-                .position(|(start, size)| (v - (start + size + GAP / 2.0)).abs() <= LINE_GRIP)
+                .position(|(start, size)| (v - (start + size + gap / 2.0)).abs() <= LINE_GRIP)
         };
         near(&rows, at.y)
             .map(|i| (true, i))
             .or_else(|| near(&cols, at.x).map(|i| (false, i)))
     }
 
-    fn handle_at(&self, bounds: Rectangle, at: Point) -> Option<usize> {
-        self.placements.iter().position(|p| {
-            let r = self.rect(bounds, p);
-            at.x >= r.x + r.width - HANDLE
-                && at.x <= r.x + r.width
-                && at.y >= r.y + r.height - HANDLE
-                && at.y <= r.y + r.height
-        })
+    /// The child whose edge or corner is under `at`, and which edges.
+    fn edge_at(&self, bounds: Rectangle, at: Point) -> Option<(usize, Edges)> {
+        let child = self.child_at(bounds, at)?;
+        let r = self.rect(bounds, &self.placements[child]);
+        // A small child keeps a middle to drag it by.
+        let reach = EDGE.min(r.width / 4.0).min(r.height / 4.0);
+        let edges = Edges {
+            top: at.y - r.y <= reach,
+            bottom: r.y + r.height - at.y <= reach,
+            left: at.x - r.x <= reach,
+            right: r.x + r.width - at.x <= reach,
+        };
+        (edges != Edges::default()).then_some((child, edges))
+    }
+
+    /// The placement `p` takes when its `edges` are dragged to the cell
+    /// `(row, col)`: each dragged edge goes to that cell's side, never past
+    /// the opposite edge.
+    fn resized(p: Placement, edges: Edges, row: usize, col: usize) -> Placement {
+        let (mut top, mut bottom) = (p.row, p.row + p.rows);
+        let (mut left, mut right) = (p.col, p.col + p.cols);
+        if edges.top {
+            top = row.min(bottom - 1);
+        }
+        if edges.bottom {
+            bottom = (row + 1).max(top + 1);
+        }
+        if edges.left {
+            left = col.min(right - 1);
+        }
+        if edges.right {
+            right = (col + 1).max(left + 1);
+        }
+        Placement {
+            row: top,
+            col: left,
+            rows: bottom - top,
+            cols: right - left,
+        }
     }
 }
 
@@ -384,11 +460,11 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                 let Some(at) = at else {
                     return;
                 };
-                state.drag = if let Some(child) = self.handle_at(local, at) {
-                    let p = self.placements[child];
-                    Some(Drag::Span {
+                state.drag = if let Some((child, edges)) = self.edge_at(local, at) {
+                    Some(Drag::Resize {
                         child,
-                        asked: (p.rows, p.cols),
+                        edges,
+                        asked: self.placements[child],
                     })
                 } else if let Some((rows, index)) = self.line_at(local, at) {
                     Some(Drag::Line {
@@ -424,7 +500,7 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                             (local.width, at.x)
                         };
                         let n = shares.len();
-                        let usable = (length - GAP * (n - 1) as f32).max(1.0);
+                        let usable = (length - self.gap * (n - 1) as f32).max(1.0);
                         let total: f32 = shares.iter().sum::<f32>().max(f32::EPSILON);
                         let mut new: Vec<f32> = shares.iter().map(|s| s / total).collect();
                         let pair = new[*index] + new[*index + 1];
@@ -443,19 +519,21 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                         *over = Some(self.cell_at(local, at));
                         shell.request_redraw();
                     }
-                    Some(Drag::Span { child, asked }) => {
-                        let p = self.placements[*child];
+                    Some(Drag::Resize {
+                        child,
+                        edges,
+                        asked,
+                    }) => {
                         let (row, col) = self.cell_at(local, at);
-                        let want = (
-                            (row + 1).saturating_sub(p.row).max(1),
-                            (col + 1).saturating_sub(p.col).max(1),
-                        );
+                        let want = Self::resized(self.placements[*child], *edges, row, col);
                         if want != *asked {
                             *asked = want;
-                            shell.publish(on_edit(Edit::Span {
+                            shell.publish(on_edit(Edit::Place {
                                 child: *child,
-                                rows: want.0,
-                                cols: want.1,
+                                row: want.row,
+                                col: want.col,
+                                rows: want.rows,
+                                cols: want.cols,
                             }));
                         }
                         shell.capture_event();
@@ -507,7 +585,7 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
         let local = Rectangle::new(Point::ORIGIN, bounds.size());
         match &tree.state.downcast_ref::<State>().drag {
             Some(Drag::Move { .. }) => return mouse::Interaction::Grabbing,
-            Some(Drag::Span { .. }) => return mouse::Interaction::ResizingDiagonallyDown,
+            Some(Drag::Resize { edges, .. }) => return edges.interaction(),
             Some(Drag::Line { rows: true, .. }) => return mouse::Interaction::ResizingVertically,
             Some(Drag::Line { rows: false, .. }) => {
                 return mouse::Interaction::ResizingHorizontally
@@ -517,8 +595,8 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
         let Some(at) = cursor.position_in(bounds) else {
             return mouse::Interaction::None;
         };
-        if self.handle_at(local, at).is_some() {
-            mouse::Interaction::ResizingDiagonallyDown
+        if let Some((_, edges)) = self.edge_at(local, at) {
+            edges.interaction()
         } else if let Some((rows, _)) = self.line_at(local, at) {
             if rows {
                 mouse::Interaction::ResizingVertically
@@ -605,7 +683,7 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                     }
                 }
             }
-            // Each child: tinted, outlined, with its corner handle.
+            // Each child: tinted, outlined, with its corner handles.
             let tint = Color {
                 a: 0.10,
                 ..p.accent
@@ -613,13 +691,21 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
             for placement in &self.placements {
                 let r = shift(self.rect(local, placement));
                 quad(renderer, r, tint, p.accent, 2.0);
-                let handle = Rectangle {
-                    x: r.x + r.width - HANDLE,
-                    y: r.y + r.height - HANDLE,
-                    width: HANDLE,
-                    height: HANDLE,
-                };
-                quad(renderer, handle, p.accent, Color::TRANSPARENT, 0.0);
+                // A handle at each corner: every edge and corner drags.
+                for (x, y) in [
+                    (r.x, r.y),
+                    (r.x + r.width - HANDLE, r.y),
+                    (r.x, r.y + r.height - HANDLE),
+                    (r.x + r.width - HANDLE, r.y + r.height - HANDLE),
+                ] {
+                    let handle = Rectangle {
+                        x,
+                        y,
+                        width: HANDLE,
+                        height: HANDLE,
+                    };
+                    quad(renderer, handle, p.accent, Color::TRANSPARENT, 0.0);
+                }
             }
             // Where a child being moved would go.
             if let Some(Drag::Move {

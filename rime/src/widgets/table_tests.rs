@@ -165,13 +165,15 @@ mod resizing {
     }
 
     #[test]
-    fn the_fill_columns_edge_and_the_body_do_not_resize() {
-        // Title fills 40..340; its edge is not a grip. "Time" ends at 400.
+    fn the_fill_columns_edge_resizes_the_column_after_it() {
+        // Title fills 40..340; its edge dragged left 40 gives "Time" 40
+        // more, so the edge follows the pointer.
         let said = drag(Point::new(340.0, 10.0), &[Point::new(300.0, 10.0)]);
-        assert!(
-            said.iter().all(|m| !matches!(m, Msg::Resize(..))),
-            "{said:?}"
-        );
+        assert_eq!(said, [Msg::Resize(2, 100.0), Msg::Done]);
+    }
+
+    #[test]
+    fn the_last_edge_of_a_fill_column_and_the_body_do_not_resize() {
         // In the body a press selects, as ever.
         let said = drag(Point::new(41.0, 40.0), &[Point::new(80.0, 40.0)]);
         assert_eq!(said, [Msg::Select(0)]);
