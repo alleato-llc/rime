@@ -234,6 +234,75 @@ mod reordering {
     }
 }
 
+mod header {
+    use super::*;
+    use crate::testing::simulator;
+    use iced::{Event, Size};
+
+    #[derive(Debug, Clone, PartialEq)]
+    enum Msg {
+        Header(usize),
+        Select(usize),
+        Resize(usize, f32),
+        Done,
+    }
+
+    fn clicks(at: Point, times: usize) -> Vec<Msg> {
+        let view: Element<'static, Msg> = table(
+            3,
+            vec![
+                TableColumn::fixed("#", 40.0),
+                TableColumn::fill("Title"),
+                TableColumn::fixed("Time", 60.0),
+            ],
+            |_, _| "x".into(),
+        )
+        .on_select(Msg::Select)
+        .on_resize(Msg::Resize)
+        .on_resize_end(|| Msg::Done)
+        .on_header_activate(Msg::Header)
+        .into();
+        let mut ui = simulator(Size::new(400.0, 200.0), view);
+        ui.point_at(at);
+        let mut events = vec![Event::Mouse(mouse::Event::CursorMoved { position: at })];
+        for _ in 0..times {
+            events.push(Event::Mouse(mouse::Event::ButtonPressed(
+                mouse::Button::Left,
+            )));
+            events.push(Event::Mouse(mouse::Event::ButtonReleased(
+                mouse::Button::Left,
+            )));
+        }
+        let _ = ui.simulate(events);
+        ui.into_messages().collect()
+    }
+
+    #[test]
+    fn a_double_click_on_a_header_names_its_column() {
+        // The header is 26 tall; "Title" runs 40..340, "Time" 340..400.
+        assert_eq!(clicks(Point::new(200.0, 10.0), 2), [Msg::Header(1)]);
+        assert_eq!(clicks(Point::new(370.0, 10.0), 2), [Msg::Header(2)]);
+        // One click says nothing, and selects no row.
+        assert_eq!(clicks(Point::new(200.0, 10.0), 1), []);
+    }
+
+    #[test]
+    fn the_resize_edge_and_the_body_are_not_the_header() {
+        // On "#"'s edge: a resize, however often pressed.
+        let said = clicks(Point::new(41.0, 10.0), 2);
+        assert!(
+            !said.iter().any(|m| matches!(m, Msg::Header(_))),
+            "{said:?}"
+        );
+        // In the body: the row's own double-click, not the header's.
+        let said = clicks(Point::new(200.0, 37.0), 2);
+        assert!(
+            !said.iter().any(|m| matches!(m, Msg::Header(_))),
+            "{said:?}"
+        );
+    }
+}
+
 mod fitting {
     use super::super::{fit, width_at, TEXT_SIZE};
     use iced::Font;

@@ -10,7 +10,8 @@
 //! since a table can reasonably hold thousands of rows (e.g. terminal
 //! scrollback). **State stays with the caller** (the rime rule): `offset` and
 //! `selected` are inputs, not fields the widget mutates — a click reports the
-//! row via `on_select`, a double-click via `on_activate`, a right-click via
+//! row via `on_select`, a double-click via `on_activate` (on a column's
+//! header, via `on_header_activate`), a right-click via
 //! `on_right_click` (e.g. to anchor a copy/clear context menu); the host
 //! stores whatever it needs and passes it back next render.
 //!
@@ -124,6 +125,8 @@ impl Default for TableMetrics {
 #[derive(Default)]
 struct State {
     last_click: Option<(Instant, usize)>,
+    /// The last click on a header: when, and which column.
+    last_header: Option<(Instant, usize)>,
     modifiers: keyboard::Modifiers,
     /// A column being resized: which, where the press was, its width then,
     /// and which way it grows as the pointer goes right (-1 for the column
@@ -159,6 +162,7 @@ pub struct Table<'a, Message> {
     on_scroll: Option<ScrollFn<'a, Message>>,
     on_select: Option<SelectFn<'a, Message>>,
     on_activate: Option<ActivateFn<'a, Message>>,
+    on_header_activate: Option<ActivateFn<'a, Message>>,
     on_right_click: Option<SelectFn<'a, Message>>,
     on_resize: Option<ResizeFn<'a, Message>>,
     on_resize_end: Option<ResizeEndFn<'a, Message>>,
@@ -189,6 +193,7 @@ pub fn table<'a, Message>(
         on_scroll: None,
         on_select: None,
         on_activate: None,
+        on_header_activate: None,
         on_right_click: None,
         on_resize: None,
         on_resize_end: None,
@@ -247,6 +252,13 @@ impl<'a, Message> Table<'a, Message> {
     /// Fires `row` on a double-click (the host's cue to e.g. copy that row).
     pub fn on_activate(mut self, f: impl Fn(usize) -> Message + 'a) -> Self {
         self.on_activate = Some(Box::new(f));
+        self
+    }
+
+    /// Fires `column` on a double-click on its header, off its resize
+    /// edge (the host's cue to e.g. sort by that column).
+    pub fn on_header_activate(mut self, f: impl Fn(usize) -> Message + 'a) -> Self {
+        self.on_header_activate = Some(Box::new(f));
         self
     }
 
@@ -517,6 +529,34 @@ where
                     let width = self.column_layout(bounds.width)[column].1;
                     state.resizing = Some((column, position.x, width, sign));
                     shell.capture_event();
+                }
+            }
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+                if cursor
+                    .position_in(bounds)
+                    .is_some_and(|p| p.y < self.metrics.header_height) =>
+            {
+                let at = cursor.position_in(bounds).unwrap_or_default();
+                let Some(column) = self
+                    .column_layout(bounds.width)
+                    .iter()
+                    .position(|(left, width)| at.x >= *left && at.x < left + width)
+                else {
+                    return;
+                };
+                let now = Instant::now();
+                let is_double = state.last_header.is_some_and(|(when, c)| {
+                    c == column && now.duration_since(when).as_secs_f32() < DOUBLE_CLICK_SECS
+                });
+                if is_double {
+                    state.last_header = None;
+                    if let Some(on_header_activate) = &self.on_header_activate {
+                        shell.publish(on_header_activate(column));
+                        shell.request_redraw();
+                        shell.capture_event();
+                    }
+                } else {
+                    state.last_header = Some((now, column));
                 }
             }
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
