@@ -293,71 +293,16 @@ pub fn transport<'a, M: Clone + 'a>(
     controls: Controls<M>,
 ) -> Element<'a, M> {
     let p = tokens();
-
-    // Round buttons with drawn glyphs; the middle one shows the *action*:
-    // a paused player offers play.
-    let buttons = row![
-        round(STEP_BACK, Glyph::Back, STEP_SIZE, false, controls.step_back),
-        round(
-            PLAY_PAUSE,
-            if playing { Glyph::Pause } else { Glyph::Play },
-            PLAY_SIZE,
-            true,
-            controls.play_pause
-        ),
-        round(
-            STEP_FORWARD,
-            Glyph::Forward,
-            STEP_SIZE,
-            false,
-            controls.step_forward
-        ),
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center);
-
-    let seek: Element<'a, M> = match controls.seek {
-        Some(on_seek) => slider(0.0..=1.0, progress.clamp(0.0, 1.0), on_seek)
-            // iced's slider steps by 1.0 by default, which over a 0..=1 range
-            // would snap to just the endpoints.
-            .step(0.001_f32)
-            .height(SEEK_HEIGHT)
-            .into(),
-        None => container(Space::new().height(SEEK_HEIGHT))
-            .width(Length::Fill)
-            .style(move |_theme| container::Style {
-                background: Some(p.hairline.into()),
-                border: Border {
-                    radius: (SEEK_HEIGHT / 2.0).into(),
-                    ..Border::default()
-                },
-                ..container::Style::default()
-            })
-            .into(),
-    };
-
-    // The volume, beside the seek bar: a speaker and a short slider.
-    let volume: Option<Element<'a, M>> = controls.volume.map(|(level, on_change)| {
-        let speaker = canvas_widget(Drawn {
-            glyph: Glyph::Speaker,
-            color: p.muted,
-        })
-        .width(Length::Fixed(VOLUME_ICON))
-        .height(Length::Fixed(VOLUME_ICON));
-        container(
-            row![
-                speaker,
-                slider(0.0..=1.0, level.clamp(0.0, 1.0), on_change)
-                    .step(0.01_f32)
-                    .height(SEEK_HEIGHT)
-                    .width(Length::Fixed(VOLUME_WIDTH)),
-            ]
-            .spacing(6)
-            .align_y(Alignment::Center),
-        )
-        .id(iced::widget::Id::new(VOLUME))
-        .into()
-    });
+    let Controls {
+        play_pause,
+        step_back,
+        step_forward,
+        seek,
+        volume,
+    } = controls;
+    let buttons = buttons(playing, play_pause, step_back, step_forward);
+    let seek = seek_line(progress, seek);
+    let volume = volume.map(|(level, on_change)| volume_line(level, on_change));
 
     let mut details = row![
         text(readout.position.to_string())
@@ -379,6 +324,103 @@ pub fn transport<'a, M: Clone + 'a>(
         bar = bar.push(volume);
     }
     column![bar, details].spacing(6).into()
+}
+
+/// The round buttons alone: back, play or pause (showing the *action*: a
+/// paused player offers play), forward. For a layout that places the
+/// transport's parts apart; [`transport`] is all of them together.
+pub fn buttons<'a, M: Clone + 'a>(
+    playing: bool,
+    play_pause: M,
+    step_back: M,
+    step_forward: M,
+) -> Element<'a, M> {
+    row![
+        round(STEP_BACK, Glyph::Back, STEP_SIZE, false, step_back),
+        round(
+            PLAY_PAUSE,
+            if playing { Glyph::Pause } else { Glyph::Play },
+            PLAY_SIZE,
+            true,
+            play_pause
+        ),
+        round(STEP_FORWARD, Glyph::Forward, STEP_SIZE, false, step_forward),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center)
+    .into()
+}
+
+/// The seek bar alone, between the time gone and the whole length: a slider
+/// when `on_seek` is given, a still line otherwise.
+pub fn seek_bar<'a, M: Clone + 'a>(
+    progress: f32,
+    elapsed: &str,
+    total: &str,
+    on_seek: Option<impl Fn(f32) -> M + 'static>,
+) -> Element<'a, M> {
+    let p = tokens();
+    let time = |t: &str| text(t.to_string()).size(READOUT_SIZE).color(p.muted);
+    let on_seek = on_seek.map(|f| Box::new(f) as OnLevel<M>);
+    row![time(elapsed), seek_line(progress, on_seek), time(total)]
+        .spacing(10)
+        .align_y(Alignment::Center)
+        .into()
+}
+
+/// The volume alone: a speaker and a short slider.
+pub fn volume_control<'a, M: Clone + 'a>(
+    level: f32,
+    on_change: impl Fn(f32) -> M + 'static,
+) -> Element<'a, M> {
+    volume_line(level, Box::new(on_change))
+}
+
+fn volume_line<'a, M: Clone + 'a>(level: f32, on_change: OnLevel<M>) -> Element<'a, M> {
+    let p = tokens();
+    let speaker = canvas_widget(Drawn {
+        glyph: Glyph::Speaker,
+        color: p.muted,
+    })
+    .width(Length::Fixed(VOLUME_ICON))
+    .height(Length::Fixed(VOLUME_ICON));
+    container(
+        row![
+            speaker,
+            slider(0.0..=1.0, level.clamp(0.0, 1.0), on_change)
+                .step(0.01_f32)
+                .height(SEEK_HEIGHT)
+                .width(Length::Fixed(VOLUME_WIDTH)),
+        ]
+        .spacing(6)
+        .align_y(Alignment::Center),
+    )
+    .id(iced::widget::Id::new(VOLUME))
+    .into()
+}
+
+/// The bar itself: a slider, or a still line when it cannot seek.
+fn seek_line<'a, M: Clone + 'a>(progress: f32, on_seek: Option<OnLevel<M>>) -> Element<'a, M> {
+    let p = tokens();
+    match on_seek {
+        Some(on_seek) => slider(0.0..=1.0, progress.clamp(0.0, 1.0), on_seek)
+            // iced's slider steps by 1.0 by default, which over a 0..=1 range
+            // would snap to just the endpoints.
+            .step(0.001_f32)
+            .height(SEEK_HEIGHT)
+            .into(),
+        None => container(Space::new().height(SEEK_HEIGHT))
+            .width(Length::Fill)
+            .style(move |_theme| container::Style {
+                background: Some(p.hairline.into()),
+                border: Border {
+                    radius: (SEEK_HEIGHT / 2.0).into(),
+                    ..Border::default()
+                },
+                ..container::Style::default()
+            })
+            .into(),
+    }
 }
 
 /// `content` above a transport bar — the whole player.

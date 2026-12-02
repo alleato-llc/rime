@@ -14,9 +14,11 @@
 //! `on_right_click` (e.g. to anchor a copy/clear context menu); the host
 //! stores whatever it needs and passes it back next render.
 //!
-//! **Resizing.** With [`Table::on_resize`], a fixed column's right edge in
-//! the header drags: the table reports the width asked for (never under
-//! [`MIN_COLUMN_WIDTH`]) as the pointer moves, and [`Table::on_resize_end`]
+//! **Resizing.** With [`Table::on_resize`], a column's right edge in the
+//! header drags: the table reports the width asked for (never under
+//! [`MIN_COLUMN_WIDTH`]) as the pointer moves. A fill column's edge drags
+//! too: it takes its width from what the fixed columns leave, so the column
+//! after it is the one resized, the other way, and [`Table::on_resize_end`]
 //! when it is let go, so the host can show the width live and keep it
 //! once. The widths stay the host's: it passes them back in the columns.
 //!
@@ -47,6 +49,11 @@ const CELL_PAD: f32 = 8.0;
 pub const RESIZE_GRIP: f32 = 4.0;
 /// How far a pressed row moves before it is being dragged, not clicked.
 pub const DRAG_THRESHOLD: f32 = 4.0;
+/// How far every other row is shaded toward the ink.
+const STRIPE: f32 = 0.045;
+/// The width of the accent mark at the start of the selected row.
+const SELECTED_MARK: f32 = 3.0;
+
 /// The least a fill column keeps, when fixed columns crowd it.
 pub const FILL_MIN: f32 = 80.0;
 /// The narrowest a resize makes a column.
@@ -118,9 +125,10 @@ impl Default for TableMetrics {
 struct State {
     last_click: Option<(Instant, usize)>,
     modifiers: keyboard::Modifiers,
-    /// A column being resized: which, where the press was, and its width
-    /// then.
-    resizing: Option<(usize, f32, f32)>,
+    /// A column being resized: which, where the press was, its width then,
+    /// and which way it grows as the pointer goes right (-1 for the column
+    /// after a fill column's edge).
+    resizing: Option<(usize, f32, f32, f32)>,
     /// A row pressed: which, the pointer's height then (in the body's
     /// content, scroll included), and once it moves, the row it would
     /// take.
@@ -340,21 +348,25 @@ impl<'a, Message> Table<'a, Message> {
             .collect()
     }
 
-    /// The fixed column whose right edge, in the header, is under
-    /// bounds-relative `position`, when resizing is on.
-    fn grip_at(&self, bounds: Rectangle, position: Point) -> Option<usize> {
+    /// The edge in the header under bounds-relative `position`, when
+    /// resizing is on: the fixed column it resizes, and which way (1.0 for
+    /// a fixed column's own edge, -1.0 for the column after a fill
+    /// column's edge, which gives the room the fill column takes).
+    fn grip_at(&self, bounds: Rectangle, position: Point) -> Option<(usize, f32)> {
         if self.on_resize.is_none() || position.y < 0.0 || position.y > self.metrics.header_height {
             return None;
         }
-        self.column_layout(bounds.width)
+        let layout = self.column_layout(bounds.width);
+        let i = layout
             .iter()
-            .zip(&self.columns)
-            .enumerate()
-            .find(|(_, ((left, width), column))| {
-                matches!(column.width, ColumnWidth::Fixed(_))
-                    && (position.x - (left + width)).abs() <= RESIZE_GRIP
-            })
-            .map(|(i, _)| i)
+            .position(|(left, width)| (position.x - (left + width)).abs() <= RESIZE_GRIP)?;
+        match self.columns[i].width {
+            ColumnWidth::Fixed(_) => Some((i, 1.0)),
+            ColumnWidth::Fill => match self.columns.get(i + 1).map(|c| c.width) {
+                Some(ColumnWidth::Fixed(_)) => Some((i + 1, -1.0)),
+                _ => None,
+            },
+        }
     }
 
     /// The scrolling body — below the header strip, full width.
@@ -468,10 +480,10 @@ where
                 }
             }
             Event::Mouse(mouse::Event::CursorMoved { position }) => {
-                if let (Some((column, from, width)), Some(on_resize)) =
+                if let (Some((column, from, width, sign)), Some(on_resize)) =
                     (state.resizing, &self.on_resize)
                 {
-                    let wanted = (width + position.x - from).max(MIN_COLUMN_WIDTH);
+                    let wanted = (width + sign * (position.x - from)).max(MIN_COLUMN_WIDTH);
                     shell.publish(on_resize(column, wanted));
                     shell.request_redraw();
                     shell.capture_event();
@@ -499,11 +511,11 @@ where
                     .is_some() =>
             {
                 let at = cursor.position_in(bounds).unwrap_or_default();
-                if let (Some(column), Some(position)) =
+                if let (Some((column, sign)), Some(position)) =
                     (self.grip_at(bounds, at), cursor.position())
                 {
                     let width = self.column_layout(bounds.width)[column].1;
-                    state.resizing = Some((column, position.x, width));
+                    state.resizing = Some((column, position.x, width, sign));
                     shell.capture_event();
                 }
             }
@@ -670,16 +682,30 @@ where
                     width: bounds.width,
                     height: metrics.row_height,
                 };
+                // Every other row a shade off the background, so the eye
+                // follows a row across; the selected row a deeper shade of
+                // the accent, marked at its start, so it holds the focus.
+                let ground = self.background.unwrap_or(palette.bg);
                 if self.selected == Some(row) {
-                    let mut tint = palette.accent;
-                    tint.a = 0.18;
-                    fill(renderer, row_rect, tint);
+                    fill(
+                        renderer,
+                        row_rect,
+                        crate::theme::mix(ground, palette.accent, 0.30),
+                    );
+                    fill(
+                        renderer,
+                        Rectangle {
+                            width: SELECTED_MARK,
+                            ..row_rect
+                        },
+                        palette.accent,
+                    );
                 } else if row % 2 == 1 {
-                    // A faint zebra stripe — helps the eye track a row across
-                    // wide content without fighting the selection tint.
-                    let mut tint = palette.surface;
-                    tint.a = 0.4;
-                    fill(renderer, row_rect, tint);
+                    fill(
+                        renderer,
+                        row_rect,
+                        crate::theme::mix(ground, palette.ink, STRIPE),
+                    );
                 }
                 for (col_idx, (left, width)) in cols.iter().enumerate() {
                     let text = (self.cell)(row, col_idx);
@@ -704,13 +730,6 @@ where
                         .unwrap_or(palette.ink);
                     draw_text(renderer, &text, rect, align, color, font);
                 }
-                hline(
-                    renderer,
-                    bounds.x,
-                    bounds.x + bounds.width,
-                    y + metrics.row_height,
-                    palette.hairline,
-                );
             }
             if let Some(y) = drop_line {
                 fill(
@@ -771,12 +790,17 @@ fn hline<Renderer: renderer::Renderer>(
 }
 
 /// How wide `content` is, set in the table's text.
-fn width_of<Renderer: text::Renderer>(content: &str, font: Renderer::Font) -> f32 {
+/// How wide `content` is, on one line, at `size`.
+pub(crate) fn width_at<Renderer: text::Renderer>(
+    content: &str,
+    font: Renderer::Font,
+    size: f32,
+) -> f32 {
     use iced::advanced::text::Paragraph as _;
     Renderer::Paragraph::with_text(Text {
         content,
         bounds: Size::INFINITE,
-        size: Pixels(TEXT_SIZE),
+        size: Pixels(size),
         line_height: text::LineHeight::default(),
         font,
         align_x: text::Alignment::Left,
@@ -789,7 +813,18 @@ fn width_of<Renderer: text::Renderer>(content: &str, font: Renderer::Font) -> f3
 
 /// `content`, or as much of it as fits in `room` followed by `…`.
 fn fit<Renderer: text::Renderer>(content: &str, room: f32, font: Renderer::Font) -> String {
-    if width_of::<Renderer>(content, font) <= room {
+    fit_at::<Renderer>(content, room, font, TEXT_SIZE)
+}
+
+/// [`fit`] at any size.
+pub(crate) fn fit_at<Renderer: text::Renderer>(
+    content: &str,
+    room: f32,
+    font: Renderer::Font,
+    size: f32,
+) -> String {
+    let width_of = |c: &str, f| width_at::<Renderer>(c, f, size);
+    if width_of(content, font) <= room {
         return content.to_string();
     }
     let chars: Vec<char> = content.chars().collect();
@@ -803,7 +838,7 @@ fn fit<Renderer: text::Renderer>(content: &str, room: f32, font: Renderer::Font)
             .trim_end()
             .to_string()
             + "…";
-        if width_of::<Renderer>(&candidate, font) <= room {
+        if width_of(&candidate, font) <= room {
             lo = mid;
         } else {
             hi = mid - 1;
