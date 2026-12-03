@@ -21,7 +21,8 @@ so current work lives under **Unreleased**.
   minimize and zoom buttons (each only when given a message; close turns
   danger-red under the pointer), the title centred on the window, and the
   rest of the bar to drag the window by (a double-click zooms), and the
-  app's icon before the title when given one (`.icon`, `ICON` across). With
+  app's icon when given one (`.icon`, `ICON` across), before the title
+  or at the bar's far right (`.icon_place(IconPlace::End)`). With
   **`native::hide_window_buttons`**, which hides the system's buttons but
   keeps the window's frame (corners, shadow, edge resizing, full screen,
   tiling), it replaces the system's title bar.

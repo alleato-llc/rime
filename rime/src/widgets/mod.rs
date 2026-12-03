@@ -104,7 +104,7 @@ pub use status_bar::{status_bar, status_bar_content};
 pub use stepper::stepper;
 pub use table::{table, ColumnWidth, Table, TableColumn, TableMetrics};
 pub use tabs::{reorder_slice, tabs, Reorder, Tab, TabBarStyle, TAB_BAR_HEIGHT};
-pub use title_bar::{title_bar, TitleBar};
+pub use title_bar::{title_bar, IconPlace, TitleBar};
 pub use toggle::toggle;
 pub use tooltip::{tooltip, Position as TooltipPosition};
 pub use transport::{

@@ -74,3 +74,27 @@ fn an_icon_sits_before_the_title() {
     let b = render(with_icon, &iced::Theme::Light, size);
     assert_ne!(a.pixels, b.pixels, "the icon is drawn");
 }
+
+#[test]
+fn an_icon_at_the_end_sits_at_the_far_right() {
+    use crate::testing::render;
+    let handle = iced::widget::image::Handle::from_rgba(1, 1, vec![200, 30, 30, 255]);
+    let bar: Element<'static, Msg> = title_bar("Player")
+        .on_close(Msg::Close)
+        .icon(handle)
+        .icon_place(IconPlace::End)
+        .into();
+    let size = Size::new(600.0, HEIGHT + 1.0);
+    let image = render(bar, &iced::Theme::Light, size);
+    // The icon's red, found only in the bar's last stretch.
+    let w = image.width as usize;
+    let red_at: Vec<usize> = (0..w)
+        .filter(|&x| {
+            let i = ((HEIGHT as usize / 2) * w + x) * 4;
+            let px = &image.pixels[i..i + 3];
+            px[0] > 150 && px[1] < 80 && px[2] < 80
+        })
+        .collect();
+    assert!(!red_at.is_empty(), "the icon is drawn");
+    assert!(red_at.iter().all(|&x| x > w * 9 / 10), "{red_at:?} of {w}");
+}

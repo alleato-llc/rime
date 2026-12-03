@@ -48,6 +48,7 @@ pub const DRAG: &str = "rime-title-bar-drag";
 pub struct TitleBar<'a, M> {
     title: &'a str,
     icon: Option<iced::widget::image::Handle>,
+    icon_place: IconPlace,
     drag: Option<M>,
     close: Option<M>,
     minimize: Option<M>,
@@ -60,6 +61,7 @@ pub fn title_bar<'a, M>(title: &'a str) -> TitleBar<'a, M> {
     TitleBar {
         title,
         icon: None,
+        icon_place: IconPlace::Title,
         drag: None,
         close: None,
         minimize: None,
@@ -68,10 +70,16 @@ pub fn title_bar<'a, M>(title: &'a str) -> TitleBar<'a, M> {
 }
 
 impl<'a, M> TitleBar<'a, M> {
-    /// The app's icon, small, just before the title (an app's icon drawn
-    /// once and kept: `app_icon::handle` at [`ICON`] across).
+    /// The app's icon, small: just before the title, unless
+    /// [`TitleBar::icon_place`] says otherwise (an app's icon drawn once
+    /// and kept: `app_icon::handle` at [`ICON`] across).
     pub fn icon(mut self, icon: iced::widget::image::Handle) -> Self {
         self.icon = Some(icon);
+        self
+    }
+    /// Where the icon goes.
+    pub fn icon_place(mut self, place: IconPlace) -> Self {
+        self.icon_place = place;
         self
     }
 
@@ -95,6 +103,16 @@ impl<'a, M> TitleBar<'a, M> {
         self.zoom = Some(message);
         self
     }
+}
+
+/// Where a title bar's icon goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum IconPlace {
+    /// Just before the title, the two centred together.
+    #[default]
+    Title,
+    /// At the bar's far right, the title centred on its own.
+    End,
 }
 
 /// What a window button shows.
@@ -122,14 +140,22 @@ impl<'a, M: Clone + 'a> From<TitleBar<'a, M>> for Element<'a, M> {
         }
         // As wide as the buttons, on the right too, so the title is centred
         // on the window, not on what is left of it.
-        let side = GAP + count as f32 * (BUTTON + GAP);
+        let at_end = bar.icon.is_some() && bar.icon_place == IconPlace::End;
+        let side =
+            (GAP + count as f32 * (BUTTON + GAP)).max(if at_end { ICON + 2.0 * GAP } else { 0.0 });
+        let image = |icon| {
+            iced::widget::image(icon)
+                .width(Length::Fixed(ICON))
+                .height(Length::Fixed(ICON))
+        };
+        let (beside, end) = match (bar.icon, bar.icon_place) {
+            (Some(icon), IconPlace::Title) => (Some(image(icon)), None),
+            (Some(icon), IconPlace::End) => (None, Some(image(icon))),
+            (None, _) => (None, None),
+        };
         let mut name = row![].spacing(6).align_y(Alignment::Center);
-        if let Some(icon) = bar.icon {
-            name = name.push(
-                iced::widget::image(icon)
-                    .width(Length::Fixed(ICON))
-                    .height(Length::Fixed(ICON)),
-            );
+        if let Some(icon) = beside {
+            name = name.push(icon);
         }
         let name = name.push(heading(bar.title).size(TITLE_SIZE).color(p.muted));
         let title = container(name)
@@ -152,7 +178,16 @@ impl<'a, M: Clone + 'a> From<TitleBar<'a, M>> for Element<'a, M> {
                 .width(Length::Fixed(side))
                 .center_y(Length::Fill),
             middle,
-            Space::new().width(Length::Fixed(side)),
+            match end {
+                Some(icon) => Element::from(
+                    container(icon)
+                        .padding(iced::Padding::ZERO.right(GAP))
+                        .width(Length::Fixed(side))
+                        .align_right(Length::Fixed(side))
+                        .center_y(Length::Fill),
+                ),
+                None => Space::new().width(Length::Fixed(side)).into(),
+            },
         ]
         .height(Length::Fixed(HEIGHT));
         let (background, hairline) = (p.bg, p.hairline);
