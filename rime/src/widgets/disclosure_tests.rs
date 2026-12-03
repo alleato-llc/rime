@@ -31,3 +31,33 @@ fn clicking_the_heading_toggles_it() {
     let _ = ui.click("Jazz");
     assert_eq!(ui.into_messages().collect::<Vec<_>>(), [Msg::Toggle]);
 }
+
+#[test]
+fn a_plain_label_is_in_the_body_font_and_a_heading_in_the_heading_font() {
+    use crate::testing::render;
+    use crate::typography::{enter, Fonts};
+    use iced::{Font, Size, Theme};
+    let draw = |fonts: Fonts, plain: bool| {
+        let _scope = enter(fonts);
+        let d = disclosure("Kind of Blue", false, Msg::Toggle, text(""));
+        let d = if plain { d.plain() } else { d };
+        let view: Element<'_, Msg> = d.into();
+        render(view, &Theme::Light, Size::new(240.0, 40.0)).pixels
+    };
+    let mono = Font::MONOSPACE;
+    let headed = Fonts {
+        body: None,
+        heading: Some(mono),
+    };
+    let body_only = Fonts::default();
+    assert_ne!(
+        draw(headed, false),
+        draw(body_only, false),
+        "a heading uses the heading font"
+    );
+    assert_eq!(
+        draw(headed, true),
+        draw(body_only, true),
+        "a plain label does not"
+    );
+}

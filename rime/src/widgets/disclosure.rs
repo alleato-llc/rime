@@ -7,8 +7,12 @@
 //! Stateless like the rest of the kit: the caller says whether it is open
 //! and gets `on_toggle` when the heading is clicked. The heading's trailing
 //! slot holds anything small (a count, a badge).
+//!
+//! Its label is drawn in the heading font, as a section's title. When the
+//! disclosures are themselves the items of a list (playlists in a
+//! sidebar), [`Disclosure::plain`] draws it in the body font instead.
 
-use crate::typography::heading;
+use crate::typography::{heading, text};
 use iced::widget::{button, column, container, row, Space};
 use iced::{Alignment, Element, Length};
 
@@ -27,6 +31,7 @@ pub struct Disclosure<'a, M> {
     on_toggle: M,
     content: Element<'a, M>,
     trailing: Option<Element<'a, M>>,
+    plain: bool,
 }
 
 /// A heading `label`, open or not, sending `on_toggle` when clicked, over
@@ -43,6 +48,7 @@ pub fn disclosure<'a, M: Clone + 'a>(
         on_toggle,
         content: content.into(),
         trailing: None,
+        plain: false,
     }
 }
 
@@ -50,6 +56,13 @@ impl<'a, M: Clone + 'a> Disclosure<'a, M> {
     /// Something small at the heading's right end: a count, a badge.
     pub fn trailing(mut self, element: impl Into<Element<'a, M>>) -> Self {
         self.trailing = Some(element.into());
+        self
+    }
+
+    /// The label in the body font: for a disclosure that is an item of a
+    /// list rather than the title of a section.
+    pub fn plain(mut self) -> Self {
+        self.plain = true;
         self
     }
 }
@@ -64,7 +77,13 @@ impl<'a, M: Clone + 'a> From<Disclosure<'a, M>> for Element<'a, M> {
         };
         let mut heading = row![
             icon(chevron).size(12).color(pal.muted),
-            heading(d.label).size(LABEL_SIZE).color(pal.ink),
+            if d.plain {
+                text(d.label)
+            } else {
+                heading(d.label)
+            }
+            .size(LABEL_SIZE)
+            .color(pal.ink),
             Space::new().width(Length::Fill),
         ]
         .spacing(6)

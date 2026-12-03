@@ -7,6 +7,9 @@ so current work lives under **Unreleased**.
 ## [Unreleased]
 
 ### Added
+- **`disclosure`**: `.plain()` draws the label in the body font, for a
+  disclosure that is an item of a list (a playlist in a sidebar) rather
+  than a section's title.
 - **`typography`**: a body font and a heading font, on a channel the host
   opens at the top of `view()` (`typography::enter`) beside the palette's.
   Every component draws its text through it (`typography::text`, and
