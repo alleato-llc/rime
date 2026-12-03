@@ -16,7 +16,11 @@
 //! capture. After changing how a host uses this module, run the app and look
 //! at the real window (`screencapture -x` sees it).
 //!
-//! The module holds rime's only `unsafe` code, two blocks, each with its
+//! [`hide_window_buttons`] goes one step further for a host that draws its
+//! own title bar ([`title_bar`](crate::widgets::title_bar)): the system's
+//! buttons are hidden, the window's frame kept.
+//!
+//! The module holds rime's only `unsafe` code, three blocks, each with its
 //! reason.
 
 use iced::window;
@@ -85,6 +89,52 @@ pub fn apply_material(window: &dyn window::Window) -> Result<(), String> {
 pub fn apply_material(_window: &dyn window::Window) -> Result<(), String> {
     Err("the window material is macOS only".to_string())
 }
+
+/// Hide the window's own close, minimize and zoom buttons (the traffic
+/// lights), for a host that draws its own in
+/// [`title_bar`](crate::widgets::title_bar). Only the buttons go: the
+/// window keeps its frame, so its rounded corners, shadow, edge resizing,
+/// full screen and tiling are still the system's. Call it from
+/// `iced::window::run` once the window exists, with [`window_settings`]'
+/// hidden title bar.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn hide_window_buttons(window: &dyn window::Window) {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    use raw_window_handle::RawWindowHandle;
+
+    let Ok(handle) = window.window_handle() else {
+        return;
+    };
+    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
+        return;
+    };
+    let view: *mut AnyObject = handle.ns_view.as_ptr().cast();
+    // SAFETY: `ns_view` is the live NSView of a window borrowed for this
+    // call, on the main thread (iced runs window callbacks there). The
+    // messages are NSView's `window` and NSWindow's
+    // `standardWindowButton:` (NSWindowButton is an NSUInteger: 0 close,
+    // 1 miniaturize, 2 zoom) and NSView's `setHidden:`, each with the
+    // types AppKit declares; every returned object is checked for null
+    // before it is sent anything.
+    unsafe {
+        let ns_window: *mut AnyObject = msg_send![view, window];
+        if ns_window.is_null() {
+            return;
+        }
+        for kind in [0usize, 1, 2] {
+            let button: *mut AnyObject = msg_send![ns_window, standardWindowButton: kind];
+            if !button.is_null() {
+                let _: () = msg_send![button, setHidden: true];
+            }
+        }
+    }
+}
+
+/// No traffic lights off macOS: the system's decorations stay.
+#[cfg(not(target_os = "macos"))]
+pub fn hide_window_buttons(_window: &dyn window::Window) {}
 
 /// Order the material view's layer beneath the layer the app draws into.
 ///

@@ -7,6 +7,13 @@ so current work lives under **Unreleased**.
 ## [Unreleased]
 
 ### Added
+- **`title_bar`**: a window's own title bar, in the palette: round close,
+  minimize and zoom buttons (each only when given a message; close turns
+  danger-red under the pointer), the title centred on the window, and the
+  rest of the bar to drag the window by (a double-click zooms). With
+  **`native::hide_window_buttons`**, which hides the system's buttons but
+  keeps the window's frame (corners, shadow, edge resizing, full screen,
+  tiling), it replaces the system's title bar.
 - **`Harness::pick_among_under(label, index, count)`**: picks from a
   dropdown whichever way its menu opens. iced opens a menu above its field
   when there is more room there (a field low in the window), where

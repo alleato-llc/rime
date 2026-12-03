@@ -1,0 +1,241 @@
+//! A window's own title bar, drawn in the palette: the window's buttons,
+//! its title, and room to drag it by.
+//!
+//! Reach for it when the system's title bar is hidden and the window should
+//! look like the rest of the app in every theme. On macOS that is
+//! [`native::window_settings`](crate::native) (the title bar hidden, the
+//! content drawn up to the top edge) with
+//! [`native::hide_window_buttons`](crate::native), which hides the system's
+//! buttons but keeps the real window: its rounded corners, shadow, edge
+//! resizing, full screen and tiling.
+//!
+//! Stateless like the rest of the kit: it reports intent, and the host turns
+//! it into the window commands (`iced::window::drag`, `close`, `minimize`,
+//! `toggle_maximize`). Pressing the bar's empty part asks to drag the window
+//! and a double-click asks to zoom, as a system title bar does. The buttons
+//! sit on the left, as on macOS; a button with no message is left out.
+
+use iced::mouse;
+use iced::widget::canvas::{self, Frame, Geometry, Path, Stroke};
+use iced::widget::{
+    button as iced_button, canvas as canvas_widget, container, mouse_area, row, text, Space,
+};
+use iced::{Alignment, Border, Color, Element, Length, Point, Rectangle, Renderer, Theme};
+
+use crate::theme::{on_fill, tokens};
+
+/// The bar's height, in logical pixels.
+pub const HEIGHT: f32 = 32.0;
+/// A window button's diameter.
+const BUTTON: f32 = 14.0;
+/// The room between the buttons, and before the first.
+const GAP: f32 = 8.0;
+const TITLE_SIZE: f32 = 13.0;
+
+/// The buttons' ids, for tests (and assistive tools) to find them by:
+/// they show glyphs, not words. One title bar to a window.
+pub const CLOSE: &str = "rime-title-bar-close";
+pub const MINIMIZE: &str = "rime-title-bar-minimize";
+pub const ZOOM: &str = "rime-title-bar-zoom";
+/// The part of the bar that drags the window.
+pub const DRAG: &str = "rime-title-bar-drag";
+
+/// A window's title bar. Build it with [`title_bar`] and turn it into an
+/// element with `.into()`.
+pub struct TitleBar<'a, M> {
+    title: &'a str,
+    drag: Option<M>,
+    close: Option<M>,
+    minimize: Option<M>,
+    zoom: Option<M>,
+}
+
+/// A title bar showing `title`, with nothing to press until it is given
+/// messages.
+pub fn title_bar<'a, M>(title: &'a str) -> TitleBar<'a, M> {
+    TitleBar {
+        title,
+        drag: None,
+        close: None,
+        minimize: None,
+        zoom: None,
+    }
+}
+
+impl<'a, M> TitleBar<'a, M> {
+    /// What pressing the bar's empty part sends: drag the window.
+    pub fn on_drag(mut self, message: M) -> Self {
+        self.drag = Some(message);
+        self
+    }
+    /// The close button, and what it sends.
+    pub fn on_close(mut self, message: M) -> Self {
+        self.close = Some(message);
+        self
+    }
+    /// The minimize button, and what it sends.
+    pub fn on_minimize(mut self, message: M) -> Self {
+        self.minimize = Some(message);
+        self
+    }
+    /// The zoom button, and what it (and a double-click on the bar) sends.
+    pub fn on_zoom(mut self, message: M) -> Self {
+        self.zoom = Some(message);
+        self
+    }
+}
+
+/// What a window button shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Glyph {
+    Close,
+    Minimize,
+    Zoom,
+}
+
+impl<'a, M: Clone + 'a> From<TitleBar<'a, M>> for Element<'a, M> {
+    fn from(bar: TitleBar<'a, M>) -> Self {
+        let p = tokens();
+        let mut buttons = row![].spacing(GAP).align_y(Alignment::Center);
+        let mut count = 0;
+        for (glyph, id, message) in [
+            (Glyph::Close, CLOSE, bar.close),
+            (Glyph::Minimize, MINIMIZE, bar.minimize),
+            (Glyph::Zoom, ZOOM, bar.zoom.clone()),
+        ] {
+            if let Some(message) = message {
+                buttons = buttons.push(window_button(id, glyph, message));
+                count += 1;
+            }
+        }
+        // As wide as the buttons, on the right too, so the title is centred
+        // on the window, not on what is left of it.
+        let side = GAP + count as f32 * (BUTTON + GAP);
+        let title = container(text(bar.title).size(TITLE_SIZE).color(p.muted))
+            .center_x(Length::Fill)
+            .center_y(Length::Fill);
+        let mut middle = mouse_area(title);
+        if let Some(drag) = bar.drag {
+            middle = middle.on_press(drag);
+        }
+        if let Some(zoom) = bar.zoom {
+            middle = middle.on_double_click(zoom);
+        }
+        let middle = container(middle)
+            .id(iced::widget::Id::new(DRAG))
+            .width(Length::Fill)
+            .height(Length::Fill);
+        let content = row![
+            container(buttons)
+                .padding(iced::Padding::ZERO.left(GAP))
+                .width(Length::Fixed(side))
+                .center_y(Length::Fill),
+            middle,
+            Space::new().width(Length::Fixed(side)),
+        ]
+        .height(Length::Fixed(HEIGHT));
+        let (background, hairline) = (p.bg, p.hairline);
+        // A line under it, in the palette's hairline, parts it from the
+        // window's content.
+        iced::widget::column![
+            container(content)
+                .width(Length::Fill)
+                .style(move |_| container::background(background)),
+            container(Space::new())
+                .width(Length::Fill)
+                .height(Length::Fixed(1.0))
+                .style(move |_| container::background(hairline)),
+        ]
+        .into()
+    }
+}
+
+/// One of the window's round buttons: the palette's quiet fill with its
+/// glyph; close turns to the palette's danger colour under the pointer.
+fn window_button<'a, M: Clone + 'a>(id: &'static str, glyph: Glyph, on_press: M) -> Element<'a, M> {
+    let p = tokens();
+    let danger = glyph == Glyph::Close;
+    let icon = canvas_widget(Drawn {
+        glyph,
+        color: p.muted,
+    })
+    .width(Length::Fixed(BUTTON))
+    .height(Length::Fixed(BUTTON));
+    let button = iced_button(icon)
+        .on_press(on_press)
+        .width(Length::Fixed(BUTTON))
+        .height(Length::Fixed(BUTTON))
+        .padding(0)
+        .style(move |_theme, status| {
+            let hovered = matches!(
+                status,
+                iced_button::Status::Hovered | iced_button::Status::Pressed
+            );
+            let background = match (danger, hovered) {
+                (true, true) => p.danger,
+                (false, true) => p.fill(2.6),
+                (_, false) => p.fill(1.6),
+            };
+            iced_button::Style {
+                background: Some(background.into()),
+                text_color: if danger && hovered {
+                    on_fill(p.danger)
+                } else {
+                    p.muted
+                },
+                border: Border {
+                    radius: (BUTTON / 2.0).into(),
+                    ..Border::default()
+                },
+                ..iced_button::Style::default()
+            }
+        });
+    container(button).id(iced::widget::Id::new(id)).into()
+}
+
+/// A window button's glyph, drawn small and thin in the middle of it.
+struct Drawn {
+    glyph: Glyph,
+    color: Color,
+}
+
+impl<M> canvas::Program<M> for Drawn {
+    type State = ();
+
+    fn draw(
+        &self,
+        _state: &(),
+        renderer: &Renderer,
+        _theme: &Theme,
+        bounds: Rectangle,
+        _cursor: mouse::Cursor,
+    ) -> Vec<Geometry> {
+        let mut frame = Frame::new(renderer, bounds.size());
+        let c = Point::new(bounds.width / 2.0, bounds.height / 2.0);
+        let r = bounds.width.min(bounds.height) * 0.22;
+        let line = |a: Point, b: Point| Path::line(a, b);
+        let paths = match self.glyph {
+            Glyph::Close => vec![
+                line(Point::new(c.x - r, c.y - r), Point::new(c.x + r, c.y + r)),
+                line(Point::new(c.x - r, c.y + r), Point::new(c.x + r, c.y - r)),
+            ],
+            Glyph::Minimize => vec![line(Point::new(c.x - r, c.y), Point::new(c.x + r, c.y))],
+            Glyph::Zoom => vec![
+                line(Point::new(c.x - r, c.y), Point::new(c.x + r, c.y)),
+                line(Point::new(c.x, c.y - r), Point::new(c.x, c.y + r)),
+            ],
+        };
+        let stroke = Stroke::default()
+            .with_color(self.color)
+            .with_width(1.2)
+            .with_line_cap(canvas::LineCap::Round);
+        for path in paths {
+            frame.stroke(&path, stroke);
+        }
+        vec![frame.into_geometry()]
+    }
+}
+
+#[cfg(test)]
+#[path = "title_bar_tests.rs"]
+mod tests;

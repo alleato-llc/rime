@@ -519,6 +519,15 @@ impl Gallery {
                 shortcut_row("⌥⌘ + arrows", "Split the focused pane"),
                 shortcut_row("right-click / ⌃-click", "Context menu"),
                 section("Window shell"),
+                caption("A WINDOW'S OWN TITLE BAR, FOR A HIDDEN SYSTEM ONE"),
+                iced::widget::container(
+                    rime::widgets::title_bar("detached.rs")
+                        .on_drag(Message::Noop)
+                        .on_close(Message::Noop)
+                        .on_minimize(Message::Noop)
+                        .on_zoom(Message::Noop),
+                )
+                .width(Length::Fill),
                 iced::widget::container(title_strip(
                     "title_strip.rs",
                     vec![button::ghost("Reattach", Message::Noop).into()],
