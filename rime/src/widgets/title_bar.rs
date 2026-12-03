@@ -32,6 +32,8 @@ const BUTTON: f32 = 14.0;
 /// The room between the buttons, and before the first.
 const GAP: f32 = 8.0;
 const TITLE_SIZE: f32 = 13.0;
+/// The icon's side, in logical pixels.
+pub const ICON: f32 = 16.0;
 
 /// The buttons' ids, for tests (and assistive tools) to find them by:
 /// they show glyphs, not words. One title bar to a window.
@@ -45,6 +47,7 @@ pub const DRAG: &str = "rime-title-bar-drag";
 /// element with `.into()`.
 pub struct TitleBar<'a, M> {
     title: &'a str,
+    icon: Option<iced::widget::image::Handle>,
     drag: Option<M>,
     close: Option<M>,
     minimize: Option<M>,
@@ -56,6 +59,7 @@ pub struct TitleBar<'a, M> {
 pub fn title_bar<'a, M>(title: &'a str) -> TitleBar<'a, M> {
     TitleBar {
         title,
+        icon: None,
         drag: None,
         close: None,
         minimize: None,
@@ -64,6 +68,13 @@ pub fn title_bar<'a, M>(title: &'a str) -> TitleBar<'a, M> {
 }
 
 impl<'a, M> TitleBar<'a, M> {
+    /// The app's icon, small, just before the title (an app's icon drawn
+    /// once and kept: `app_icon::handle` at [`ICON`] across).
+    pub fn icon(mut self, icon: iced::widget::image::Handle) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
     /// What pressing the bar's empty part sends: drag the window.
     pub fn on_drag(mut self, message: M) -> Self {
         self.drag = Some(message);
@@ -112,7 +123,16 @@ impl<'a, M: Clone + 'a> From<TitleBar<'a, M>> for Element<'a, M> {
         // As wide as the buttons, on the right too, so the title is centred
         // on the window, not on what is left of it.
         let side = GAP + count as f32 * (BUTTON + GAP);
-        let title = container(heading(bar.title).size(TITLE_SIZE).color(p.muted))
+        let mut name = row![].spacing(6).align_y(Alignment::Center);
+        if let Some(icon) = bar.icon {
+            name = name.push(
+                iced::widget::image(icon)
+                    .width(Length::Fixed(ICON))
+                    .height(Length::Fixed(ICON)),
+            );
+        }
+        let name = name.push(heading(bar.title).size(TITLE_SIZE).color(p.muted));
+        let title = container(name)
             .center_x(Length::Fill)
             .center_y(Length::Fill);
         let mut middle = mouse_area(title);

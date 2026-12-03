@@ -62,3 +62,15 @@ fn a_button_with_nothing_to_send_is_left_out() {
     assert!(ui.find(iced::widget::Id::new(ZOOM)).is_err());
     assert!(ui.find("Player").is_ok());
 }
+
+#[test]
+fn an_icon_sits_before_the_title() {
+    use crate::testing::render;
+    let handle = iced::widget::image::Handle::from_rgba(1, 1, vec![200, 30, 30, 255]);
+    let plain: Element<'static, Msg> = title_bar("Player").into();
+    let with_icon: Element<'static, Msg> = title_bar("Player").icon(handle).into();
+    let size = Size::new(600.0, HEIGHT + 1.0);
+    let a = render(plain, &iced::Theme::Light, size);
+    let b = render(with_icon, &iced::Theme::Light, size);
+    assert_ne!(a.pixels, b.pixels, "the icon is drawn");
+}
