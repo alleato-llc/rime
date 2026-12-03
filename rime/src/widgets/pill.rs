@@ -1,6 +1,7 @@
 //! A small rounded status chip (running / queued / done).
 
-use iced::widget::{container, text};
+use crate::typography::text;
+use iced::widget::container;
 use iced::{Border, Color, Element};
 
 /// A pill-shaped chip filled with `color`, with a white or near-black label,

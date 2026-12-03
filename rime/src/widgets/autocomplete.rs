@@ -19,7 +19,8 @@
 //! The popup expands **below** the field. A host with a bottom-anchored input
 //! bar (suggestions above) composes the two halves itself.
 
-use iced::widget::{button, column, container, row, text, text_input, Space};
+use crate::typography::text;
+use iced::widget::{button, column, container, row, text_input, Space};
 use iced::{Border, Color, Element, Length};
 
 use crate::theme::{input_style, tokens};
@@ -82,6 +83,10 @@ pub fn autocomplete_field<'a, M: Clone + 'a>(
         .on_input(on_input)
         .padding([8, 10])
         .style(input_style);
+    let field = match crate::typography::fonts().body {
+        Some(font) => field.font(font),
+        None => field,
+    };
 
     match suggestion_list(suggestions, highlighted, on_accept) {
         Some(popup) => column![field, popup].spacing(4).into(),

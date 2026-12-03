@@ -20,6 +20,8 @@ pub struct Trimmed {
     size: f32,
     color: Color,
     align: alignment::Horizontal,
+    /// The typography's body font, captured when built.
+    font: Option<iced::Font>,
 }
 
 /// `content` on one line at `size`, in `color`, trimmed to fit.
@@ -29,10 +31,17 @@ pub fn trimmed(content: impl Into<String>, size: f32, color: Color) -> Trimmed {
         size,
         color,
         align: alignment::Horizontal::Left,
+        font: crate::typography::fonts().body,
     }
 }
 
 impl Trimmed {
+    /// Drawn in the typography's heading font, as a title is.
+    pub fn heading(mut self) -> Self {
+        self.font = crate::typography::fonts().heading();
+        self
+    }
+
     /// Where the line sits across its room: from the left (the default),
     /// centred, or against the right. Trimmed, it fills the room whichever.
     pub fn align_x(mut self, align: alignment::Horizontal) -> Self {
@@ -47,7 +56,7 @@ impl Trimmed {
 
 impl<M, Theme, Renderer> Widget<M, Theme, Renderer> for Trimmed
 where
-    Renderer: text::Renderer,
+    Renderer: text::Renderer<Font = iced::Font>,
 {
     fn size(&self) -> Size<Length> {
         Size::new(Length::Fill, Length::Shrink)
@@ -78,7 +87,7 @@ where
         viewport: &Rectangle,
     ) {
         let bounds = layout.bounds();
-        let font = renderer.default_font();
+        let font = self.font.unwrap_or_else(|| renderer.default_font());
         let content = fit_at::<Renderer>(&self.content, bounds.width, font, self.size);
         renderer.fill_text(
             Text {
@@ -109,7 +118,7 @@ where
 
 impl<'a, M, Theme, Renderer> From<Trimmed> for Element<'a, M, Theme, Renderer>
 where
-    Renderer: text::Renderer + 'a,
+    Renderer: text::Renderer<Font = iced::Font> + 'a,
 {
     fn from(t: Trimmed) -> Self {
         Element::new(t)

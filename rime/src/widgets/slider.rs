@@ -5,7 +5,8 @@
 
 use std::ops::RangeInclusive;
 
-use iced::widget::{row, slider as islider, text};
+use crate::typography::text;
+use iced::widget::{row, slider as islider};
 use iced::{Alignment, Border, Color, Element, Length};
 
 use crate::theme::tokens;

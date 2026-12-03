@@ -7,9 +7,8 @@
 //! settings(base, &["Appearance", "Editor"], self.active, Msg::Section, body, Msg::Close)
 //! ```
 
-use iced::widget::{
-    button, center, column, container, mouse_area, opaque, row, stack, text, Space,
-};
+use crate::typography::{heading, text};
+use iced::widget::{button, center, column, container, mouse_area, opaque, row, stack, Space};
 use iced::{Border, Color, Element, Length};
 
 use crate::theme::tokens;
@@ -36,7 +35,7 @@ pub fn settings<'a, M: Clone + 'a>(
 
     // Left rail: one nav button per section, the active one inked on a raised chip.
     // An optional `footer` (e.g. "Edit settings file…") sits pinned at the bottom.
-    let mut rail = column![text("Settings").size(16).color(p.ink)]
+    let mut rail = column![heading("Settings").size(16).color(p.ink)]
         .spacing(4)
         .padding([4, 8])
         .height(Length::Fill);

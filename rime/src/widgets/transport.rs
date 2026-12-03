@@ -8,10 +8,11 @@
 //! reports intent. Whether "playing" means a timer, a thread, or a subscription
 //! is the caller's business, and so is what a step or a seek does.
 
+use crate::typography::text;
 use iced::mouse;
 use iced::widget::canvas::{self, Frame, Geometry, Path};
 use iced::widget::{
-    button as iced_button, canvas as canvas_widget, column, container, row, slider, text, Space,
+    button as iced_button, canvas as canvas_widget, column, container, row, slider, Space,
 };
 use iced::{Alignment, Border, Color, Element, Length, Point, Rectangle, Renderer, Size, Theme};
 

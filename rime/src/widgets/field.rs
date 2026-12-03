@@ -1,6 +1,7 @@
 //! A labelled field: a small muted caption above any input element.
 
-use iced::widget::{column, text};
+use crate::typography::text;
+use iced::widget::column;
 use iced::{Element, Length};
 
 use crate::theme::tokens;

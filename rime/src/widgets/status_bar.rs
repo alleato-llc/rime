@@ -3,7 +3,8 @@
 //! plain text and the bar owns the typography (size + muted color), so the footer
 //! looks identical in every app that uses it.
 
-use iced::widget::{container, row, text, Space};
+use crate::typography::text;
+use iced::widget::{container, row, Space};
 use iced::{Border, Element, Length};
 
 use crate::theme::tokens;

@@ -11,8 +11,12 @@ pub fn text_field<'a, M: Clone + 'a>(
     value: &'a str,
     on_input: impl Fn(String) -> M + 'a,
 ) -> TextInput<'a, M> {
-    text_input(placeholder, value)
+    let field = text_input(placeholder, value)
         .on_input(on_input)
         .padding([8, 10])
-        .style(input_style)
+        .style(input_style);
+    match crate::typography::fonts().body {
+        Some(font) => field.font(font),
+        None => field,
+    }
 }

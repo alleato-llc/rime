@@ -3,7 +3,8 @@
 //! the in-progress draft and open/closed state, seeds the field, commits on submit,
 //! and cancels on Escape / focus loss.
 
-use iced::widget::{container, row, text};
+use crate::typography::text;
+use iced::widget::{container, row};
 use iced::{Alignment, Element, Length};
 
 use crate::theme::tokens;

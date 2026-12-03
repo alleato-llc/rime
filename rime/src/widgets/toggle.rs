@@ -2,7 +2,8 @@
 //! `on_toggle` when the row is clicked. Screens write
 //! `toggle("Format on save", on, Msg::Flip)` instead of restyling a checkbox.
 
-use iced::widget::{button, container, row, text, Space};
+use crate::typography::text;
+use iced::widget::{button, container, row, Space};
 use iced::{Border, Color, Element, Length, Shadow, Vector};
 
 /// Knob diameter, in logical pixels. The track is sized around it.

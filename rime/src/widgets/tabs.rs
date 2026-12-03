@@ -5,7 +5,8 @@
 //! `tabs(labels, active, hovered, on_activate, on_close, on_hover)` instead of
 //! re-deriving the row, the dirty dot, and the close button at every call site.
 
-use iced::widget::{button, container, mouse_area, scrollable, text, Row, Space};
+use crate::typography::text;
+use iced::widget::{button, container, mouse_area, scrollable, Row, Space};
 use iced::{Element, Font, Length};
 
 use crate::theme::tokens;

@@ -2,7 +2,8 @@
 //! Stateless — the host owns the value and gets `on_dec` / `on_inc` when the
 //! halves are pressed.
 
-use iced::widget::{button, container, row, text, Space};
+use crate::typography::text;
+use iced::widget::{button, container, row, Space};
 use iced::{Border, Element, Length};
 
 use crate::theme::tokens;

@@ -5,7 +5,8 @@
 //! progress over time, or a value with no ceiling, use something else (a
 //! [`stat`](crate::widgets::stat) for the latter).
 
-use iced::widget::{column, container, row, text, Space};
+use crate::typography::text;
+use iced::widget::{column, container, row, Space};
 use iced::{Border, Color, Element, Length};
 
 use crate::theme::tokens;

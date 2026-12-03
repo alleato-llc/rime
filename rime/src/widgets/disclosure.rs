@@ -8,7 +8,8 @@
 //! and gets `on_toggle` when the heading is clicked. The heading's trailing
 //! slot holds anything small (a count, a badge).
 
-use iced::widget::{button, column, container, row, text, Space};
+use crate::typography::heading;
+use iced::widget::{button, column, container, row, Space};
 use iced::{Alignment, Element, Length};
 
 use crate::icons::{glyph, icon};
@@ -63,7 +64,7 @@ impl<'a, M: Clone + 'a> From<Disclosure<'a, M>> for Element<'a, M> {
         };
         let mut heading = row![
             icon(chevron).size(12).color(pal.muted),
-            text(d.label).size(LABEL_SIZE).color(pal.ink),
+            heading(d.label).size(LABEL_SIZE).color(pal.ink),
             Space::new().width(Length::Fill),
         ]
         .spacing(6)

@@ -5,7 +5,8 @@
 //! terminal tab, a popped-out panel — so the header lines up with the main window's
 //! tab strip and the footer matches every other status bar.
 
-use iced::widget::{column, container, text, Row, Space};
+use crate::typography::heading;
+use iced::widget::{column, container, Row, Space};
 use iced::{Element, Length};
 
 use crate::theme::tokens;
@@ -18,7 +19,7 @@ pub fn title_strip<'a, M: 'a>(label: &str, controls: Vec<Element<'a, M>>) -> Ele
     let p = tokens();
     let mut bar = Row::new()
         .align_y(iced::Alignment::Center)
-        .push(text(label.to_string()).size(13).color(p.ink))
+        .push(heading(label.to_string()).size(13).color(p.ink))
         .push(Space::new().width(Length::Fill));
     for c in controls {
         bar = bar.push(c);

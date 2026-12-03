@@ -61,18 +61,23 @@ where
     V: Borrow<T> + 'a,
     M: Clone,
 {
+    let list = pick_list(options, selected, on_select)
+        // The cap replaces the built-in handle; the right padding keeps
+        // the label clear of it.
+        .handle(pick_list::Handle::None)
+        .padding(Padding {
+            top: 6.0,
+            bottom: 6.0,
+            left: 10.0,
+            right: CAP + CAP_INSET * 2.0,
+        })
+        .style(pick_style);
+    let list = match crate::typography::fonts().body {
+        Some(font) => list.font(font),
+        None => list,
+    };
     Select {
-        list: pick_list(options, selected, on_select)
-            // The cap replaces the built-in handle; the right padding keeps
-            // the label clear of it.
-            .handle(pick_list::Handle::None)
-            .padding(Padding {
-                top: 6.0,
-                bottom: 6.0,
-                left: 10.0,
-                right: CAP + CAP_INSET * 2.0,
-            })
-            .style(pick_style),
+        list,
         width: Length::Shrink,
     }
 }

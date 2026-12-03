@@ -159,6 +159,8 @@ pub struct Table<'a, Message> {
     selected: Option<usize>,
     palette: crate::theme::Palette,
     font: Option<Font>,
+    /// The column headings' font (the typography's heading font).
+    heading_font: Option<Font>,
     on_scroll: Option<ScrollFn<'a, Message>>,
     on_select: Option<SelectFn<'a, Message>>,
     on_activate: Option<ActivateFn<'a, Message>>,
@@ -189,7 +191,9 @@ pub fn table<'a, Message>(
         offset: 0.0,
         selected: None,
         palette: crate::theme::tokens(),
-        font: None,
+        // The typography's fonts, captured now: iced draws later.
+        font: crate::typography::fonts().body,
+        heading_font: crate::typography::fonts().heading(),
         on_scroll: None,
         on_select: None,
         on_activate: None,
@@ -658,6 +662,7 @@ where
         let palette = self.palette;
         let metrics = self.metrics;
         let font = self.font.unwrap_or_else(|| renderer.default_font());
+        let heading_font = self.heading_font.unwrap_or(font);
         let cols = self.column_layout(bounds.width);
 
         fill(renderer, bounds, self.background.unwrap_or(palette.bg));
@@ -677,7 +682,14 @@ where
                     width: *width,
                     height: metrics.header_height,
                 };
-                draw_text(renderer, &col.header, rect, col.align, palette.muted, font);
+                draw_text(
+                    renderer,
+                    &col.header,
+                    rect,
+                    col.align,
+                    palette.muted,
+                    heading_font,
+                );
             }
             // A line between each two headings (only there: the rows stay
             // clean), so the columns read as columns, and their edges can

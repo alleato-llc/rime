@@ -7,7 +7,8 @@
 //! Selection, ordering, and the current item all live with the caller — the kit
 //! stays stateless. A strip renders what it is handed and reports clicks.
 
-use iced::widget::{column, container, mouse_area, row, scrollable, text, Space};
+use crate::typography::text;
+use iced::widget::{column, container, mouse_area, row, scrollable, Space};
 use iced::{Border, Element, Length, Padding};
 
 use crate::theme::tokens;

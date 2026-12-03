@@ -3,7 +3,8 @@
 //! were hand-rolling — the host supplies the actions (rime buttons) and the
 //! `on_dismiss` message for a backdrop click.
 
-use iced::widget::{column, row, text, Space};
+use crate::typography::text;
+use iced::widget::{column, row, Space};
 use iced::{Element, Length};
 
 use super::modal::modal;

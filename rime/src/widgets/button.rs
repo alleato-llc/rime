@@ -21,7 +21,8 @@
 //! Generic over the message type so the set is reusable for any `M`; the press
 //! message is cloned by iced on each press, hence the `Clone` bound.
 
-use iced::widget::{button, text, Button};
+use crate::typography::text;
+use iced::widget::{button, Button};
 use iced::Theme;
 
 use crate::theme::rounded;

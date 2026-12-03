@@ -5,7 +5,8 @@
 //!
 //! [`section`]: crate::widgets::section
 
-use iced::widget::{container, row, text};
+use crate::typography::text;
+use iced::widget::{container, row};
 use iced::{Element, Font, Length};
 
 use crate::theme::tokens;

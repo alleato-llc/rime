@@ -6,7 +6,8 @@
 //! in a [`Tone`]'s color and a "Dismiss" button. Reach for it when a save, a run
 //! or a failure has more to say than one line.
 
-use iced::widget::{button, column, container, row, text, Space};
+use crate::typography::text;
+use iced::widget::{button, column, container, row, Space};
 use iced::{Alignment, Element, Font, Length};
 
 use crate::theme::tokens;

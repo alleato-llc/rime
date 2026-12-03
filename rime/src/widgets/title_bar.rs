@@ -15,10 +15,11 @@
 //! and a double-click asks to zoom, as a system title bar does. The buttons
 //! sit on the left, as on macOS; a button with no message is left out.
 
+use crate::typography::heading;
 use iced::mouse;
 use iced::widget::canvas::{self, Frame, Geometry, Path, Stroke};
 use iced::widget::{
-    button as iced_button, canvas as canvas_widget, container, mouse_area, row, text, Space,
+    button as iced_button, canvas as canvas_widget, container, mouse_area, row, Space,
 };
 use iced::{Alignment, Border, Color, Element, Length, Point, Rectangle, Renderer, Theme};
 
@@ -111,7 +112,7 @@ impl<'a, M: Clone + 'a> From<TitleBar<'a, M>> for Element<'a, M> {
         // As wide as the buttons, on the right too, so the title is centred
         // on the window, not on what is left of it.
         let side = GAP + count as f32 * (BUTTON + GAP);
-        let title = container(text(bar.title).size(TITLE_SIZE).color(p.muted))
+        let title = container(heading(bar.title).size(TITLE_SIZE).color(p.muted))
             .center_x(Length::Fill)
             .center_y(Length::Fill);
         let mut middle = mouse_area(title);

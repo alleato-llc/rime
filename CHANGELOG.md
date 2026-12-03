@@ -7,6 +7,16 @@ so current work lives under **Unreleased**.
 ## [Unreleased]
 
 ### Added
+- **`typography`**: a body font and a heading font, on a channel the host
+  opens at the top of `view()` (`typography::enter`) beside the palette's.
+  Every component draws its text through it (`typography::text`, and
+  `heading` for titles: a section's, a header's, an empty state's, a
+  disclosure's heading, a table's column headings, a title bar's, a menu's
+  and the settings shell's title; `Trimmed::heading`), inputs and
+  dropdowns included, so a font chosen in a settings screen shows on the
+  next frame. iced fixes its default font when its renderer is made; text
+  that names a font does not need it. With nothing entered, nothing
+  changes.
 - **`title_bar`**: a window's own title bar, in the palette: round close,
   minimize and zoom buttons (each only when given a message; close turns
   danger-red under the pointer), the title centred on the window, and the

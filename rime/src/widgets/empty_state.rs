@@ -6,7 +6,8 @@
 //! needs; anything more (a warning, a second button) goes in with
 //! [`EmptyState::push`], below the rest.
 
-use iced::widget::{center, column, text};
+use crate::typography::{heading, text};
+use iced::widget::{center, column};
 use iced::{Alignment, Element};
 
 use crate::theme::tokens;
@@ -68,7 +69,7 @@ impl<'a, M: 'a> EmptyState<'a, M> {
 impl<'a, M: 'a> From<EmptyState<'a, M>> for Element<'a, M> {
     fn from(state: EmptyState<'a, M>) -> Self {
         let p = tokens();
-        let mut col = column![text(state.title).size(TITLE_SIZE).color(p.ink)]
+        let mut col = column![heading(state.title).size(TITLE_SIZE).color(p.ink)]
             .spacing(SPACING)
             .align_x(Alignment::Center);
         if let Some(blurb) = state.blurb {

@@ -15,7 +15,8 @@
 //! open-menu state when it handles one (the backdrop only closes on *outside*
 //! clicks).
 
-use iced::widget::{button, column, container, mouse_area, opaque, row, stack, text, Space};
+use crate::typography::{heading, text};
+use iced::widget::{button, column, container, mouse_area, opaque, row, stack, Space};
 use iced::{Border, Element, Length};
 
 use crate::theme::tokens;
@@ -201,7 +202,7 @@ pub fn menu_bar_with_trailing<'a, M: Clone + 'a>(
         let color = if is_open { p.ink } else { p.muted };
         titles = titles.push(
             button(
-                container(text(menu.title.clone()).size(14).color(color))
+                container(heading(menu.title.clone()).size(14).color(color))
                     .center_x(Length::Fixed(MENU_WIDTH)),
             )
             .on_press(on_toggle(next))

@@ -22,13 +22,17 @@ re-deriving padding, color, or radius — and what keep the kit portable.
 4. **Colors come from `theme::tokens()` or an explicit argument** — never a
    hardcoded `Color`. Documented layout constants (radii, padding, text sizes) are
    fine and *should* live as named consts.
-5. **Capture the palette into the draw closure.** Read `theme::tokens()` once at
+5. **Text goes through [`typography`](rime/src/typography.rs)**: `text` (or
+   `heading` for a title) rather than `iced::widget::text`, and an input or
+   dropdown takes `typography::fonts().body`, so the host's fonts reach it. A
+   component that draws text itself captures `fonts()` when it is built.
+6. **Capture the palette into the draw closure.** Read `theme::tokens()` once at
    build time and move the captured `Palette` into any `move |_theme| …` style
    closure (see `card.rs`), so styling doesn't depend on *when* iced calls back.
-6. **No app state, no I/O, no domain types.** A component takes data it defines
+7. **No app state, no I/O, no domain types.** A component takes data it defines
    itself (`&[TreeNode]`), not the app's structs. Expansion/selection/scroll state
    is owned by the *caller* — the kit stays stateless.
-7. **Re-export it** from `rime/src/widgets/mod.rs` and **show it in the demo**
+8. **Re-export it** from `rime/src/widgets/mod.rs` and **show it in the demo**
    (`demo/src/main.rs`). The demo is the only real visual test — a component
    that isn't in it is untested. (`demo/src/shot.rs`'s `RIME_DEMO_SHOT` env var
    can capture the demo to a PNG without a display, for mechanical regression

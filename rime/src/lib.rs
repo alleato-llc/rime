@@ -50,4 +50,5 @@ pub mod native;
 #[cfg(feature = "testing")]
 pub mod testing;
 pub mod theme;
+pub mod typography;
 pub mod widgets;

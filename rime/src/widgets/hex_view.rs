@@ -7,7 +7,7 @@
 //! [`format::hex_dump`](crate::format::hex_dump), so a host's tests can check
 //! it without rendering.
 
-use iced::widget::text;
+use crate::typography::text;
 use iced::{Element, Font};
 
 use crate::format::hex_dump;

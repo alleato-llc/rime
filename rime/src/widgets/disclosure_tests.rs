@@ -1,5 +1,6 @@
 use super::*;
 use crate::testing::simulator;
+use crate::typography::text;
 use iced::Size;
 
 #[derive(Debug, Clone, PartialEq)]

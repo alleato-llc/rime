@@ -16,7 +16,8 @@
 //! than bit-by-bit) are a planned addition that pairs each band with an
 //! optional editor; today a band is a visual grouping plus a legend entry.
 
-use iced::widget::{button, column, container, row, text, Space};
+use crate::typography::text;
+use iced::widget::{button, column, container, row, Space};
 use iced::{Border, Color, Element, Length};
 
 use crate::theme::tokens;

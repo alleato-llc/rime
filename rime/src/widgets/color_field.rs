@@ -4,7 +4,8 @@
 //! (Editing is via the sliders + swatch; the hex is a live readout — keeping it
 //! stateless avoids threading a per-color edit buffer through the host.)
 
-use iced::widget::{container, row, slider, text, Space};
+use crate::typography::text;
+use iced::widget::{container, row, slider, Space};
 use iced::{Border, Color, Element, Font, Length};
 
 use crate::theme::tokens;

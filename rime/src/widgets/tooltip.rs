@@ -2,7 +2,8 @@
 //! explains the thing under the cursor. Pairs with the status `pill`: a chip
 //! says *what*, its tooltip says *what that means*.
 
-use iced::widget::{container, text, tooltip as iced_tooltip};
+use crate::typography::text;
+use iced::widget::{container, tooltip as iced_tooltip};
 use iced::{Border, Element};
 
 use crate::theme::tokens;

@@ -4,7 +4,8 @@
 //! matters (Hide / Reveal, Text / File). Past that, or when the labels are
 //! long, a [`select`](crate::widgets::select) dropdown reads better.
 
-use iced::widget::{button, container, text, Row};
+use crate::typography::text;
+use iced::widget::{button, container, Row};
 use iced::{Border, Color, Element, Shadow, Vector};
 
 use crate::theme::tokens;

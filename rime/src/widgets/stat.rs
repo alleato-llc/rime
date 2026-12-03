@@ -1,6 +1,7 @@
 //! A big-number readout with a caption — a screen's vitals.
 
-use iced::widget::{column, text};
+use crate::typography::text;
+use iced::widget::column;
 use iced::Element;
 
 use crate::theme::tokens;
