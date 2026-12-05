@@ -199,21 +199,32 @@ fn over(top: Color, under: Color) -> Color {
 }
 
 #[test]
-fn the_tinted_dark_material_stays_darker_than_its_panes() {
+fn the_tinted_dark_material_stays_darker_than_its_panes_by_default() {
     // The dark material over a light desktop, as a real window showed it.
     let material = Color::from_rgb8(0x4d, 0x4d, 0x4d);
     let p = MACOS_DARK;
-    let tinted = over(p.window_tint(), material);
+    let tinted = over(p.window_tint(p.translucency(None)), material);
     let luma = |c: Color| 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
     assert!(luma(tinted) <= luma(p.surface), "{tinted:?}");
 }
 
 #[test]
-fn the_tints_are_see_through_and_keep_their_colour() {
+fn translucency_is_chosen_or_the_palettes_own() {
+    assert_eq!(MACOS_DARK.translucency(None), 0.28);
+    assert_eq!(MACOS_LIGHT.translucency(None), 0.6);
+    assert_eq!(MACOS_DARK.translucency(Some(45)), 0.45);
+    assert_eq!(MACOS_DARK.translucency(Some(250)), 1.0);
+}
+
+#[test]
+fn none_is_solid_and_the_tints_keep_their_colour() {
     for p in [MACOS_LIGHT, MACOS_DARK] {
+        assert_eq!(p.window_tint(0.0), p.bg);
+        assert_eq!(p.translucent_surface(0.0), p.surface);
+        assert_eq!(p.window_tint(1.0).a, 0.0);
         for (tint, of) in [
-            (p.window_tint(), p.bg),
-            (p.translucent_surface(), p.surface),
+            (p.window_tint(0.5), p.bg),
+            (p.translucent_surface(0.5), p.surface),
         ] {
             assert!(tint.a > 0.0 && tint.a < 1.0);
             assert_eq!((tint.r, tint.g, tint.b), (of.r, of.g, of.b));

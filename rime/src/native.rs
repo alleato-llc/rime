@@ -20,7 +20,8 @@
 //! keeps the system's buttons with `.system_buttons(true)`, or hides them with
 //! [`hide_window_buttons`] and lets the bar draw its own. Over the material
 //! it paints [`Palette::window_tint`](crate::theme::Palette::window_tint),
-//! not nothing, so the window keeps the palette's tone.
+//! not nothing, so the window keeps the palette's tone, as see-through as
+//! the user chose ([`Palette::translucency`](crate::theme::Palette::translucency)).
 //!
 //! The module holds rime's only `unsafe` code, five blocks, each with its
 //! reason.

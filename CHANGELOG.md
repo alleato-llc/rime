@@ -22,7 +22,9 @@ so current work lives under **Unreleased**.
   and green buttons: none are drawn, their room at the left is kept clear,
   and the bar is the system title bar's height (28) so they sit on its
   middle. An icon at the bar's end keeps clear of the window's corner.
-- **`Palette::window_tint`** and **`Palette::translucent_surface`**: what a
+- **`Palette::window_tint`**, **`Palette::translucent_surface`** and
+  **`Palette::translucency`**: how see-through a window is (0 to 1, a
+  chosen percentage or the palette's own default, 28% dark, 60% light) and what a
   host paints over the window's material. The tint keeps a dark material
   over a light desktop from coming out lighter than the panes on it; the
   translucent surface is for panes that let the material show, as macOS's
