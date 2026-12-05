@@ -7,6 +7,17 @@ so current work lives under **Unreleased**.
 ## [Unreleased]
 
 ### Added
+- **`child_window`**: a window of the app drawn over it, for settings, an
+  inspector or a file's details: the title bar's strip (a close button,
+  the title), an optional toolbar (a settings window's tabs), and a body,
+  on the window's background, rounded and shadowed, over a light scrim. A
+  click beside it does nothing; the close button sends `on_close`.
+- **`form`**: `form_group`, `form_row` and `form_switch`, a settings form
+  as macOS lays one out: a label on the left of each control, rows in a
+  rounded group with a line between them, a caption over a group.
+- **`testing`**: the `_under` helpers also find a control beside its
+  label, on its right, as a form row lays them out; a container thinner
+  than text is no longer taken for a dropdown.
 - **`disclosure`**: `.plain()` draws the label in the body font, for a
   disclosure that is an item of a list (a playlist in a sidebar) rather
   than a section's title.

@@ -28,9 +28,9 @@ use crate::theme::{on_fill, tokens};
 /// The bar's height, in logical pixels.
 pub const HEIGHT: f32 = 32.0;
 /// A window button's diameter.
-const BUTTON: f32 = 14.0;
+pub(super) const BUTTON: f32 = 14.0;
 /// The room between the buttons, and before the first.
-const GAP: f32 = 8.0;
+pub(super) const GAP: f32 = 8.0;
 const TITLE_SIZE: f32 = 13.0;
 /// The icon's side, in logical pixels.
 pub const ICON: f32 = 16.0;
@@ -117,7 +117,7 @@ pub enum IconPlace {
 
 /// What a window button shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Glyph {
+pub(super) enum Glyph {
     Close,
     Minimize,
     Zoom,
@@ -208,7 +208,11 @@ impl<'a, M: Clone + 'a> From<TitleBar<'a, M>> for Element<'a, M> {
 
 /// One of the window's round buttons: the palette's quiet fill with its
 /// glyph; close turns to the palette's danger colour under the pointer.
-fn window_button<'a, M: Clone + 'a>(id: &'static str, glyph: Glyph, on_press: M) -> Element<'a, M> {
+pub(super) fn window_button<'a, M: Clone + 'a>(
+    id: &'static str,
+    glyph: Glyph,
+    on_press: M,
+) -> Element<'a, M> {
     let p = tokens();
     let danger = glyph == Glyph::Close;
     let icon = canvas_widget(Drawn {

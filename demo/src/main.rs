@@ -25,6 +25,7 @@ use rime::widgets::{
     banner, disclosure, empty_state, hex_view, image_view_fitted, notice, split, Axis, Fixed, Tone,
 };
 use rime::widgets::{bars, board, level_meters, waveform, Level, Placement};
+use rime::widgets::{child_window, form_group, form_row, form_switch};
 
 // The demo grid's logical size — big enough to show virtualization + scroll.
 const GRID_ROWS: usize = 200;
@@ -542,6 +543,41 @@ impl Gallery {
                     "120×40",
                 ))
                 .height(Length::Fixed(160.0)),
+                section("Child window + form"),
+                caption("A WINDOW OF THE APP OVER IT, ITS SETTINGS IN ROWS"),
+                iced::widget::container(
+                    child_window(
+                        iced::widget::container(iced::widget::text("…the parent window…").color(t.muted))
+                            .padding(12)
+                            .width(Length::Fill)
+                            .height(Length::Fill),
+                        "Settings",
+                        form_group(
+                            Some("Output"),
+                            vec![
+                                form_row(
+                                    "Cipher",
+                                    select(
+                                        &["AES-256-GCM", "XChaCha20-Poly1305"][..],
+                                        Some(self.pick.unwrap_or("AES-256-GCM")),
+                                        Message::Pick,
+                                    )
+                                    .text_size(13)
+                                    .width(Length::Fill),
+                                ),
+                                form_switch("Replace existing file", self.switch_on, Message::Flip),
+                            ],
+                        ),
+                        Message::Noop,
+                    )
+                    .toolbar(segmented(
+                        &[("General", 0), ("Output", 1)],
+                        1,
+                        |_| Message::Noop,
+                    ))
+                    .width(440.0),
+                )
+                .height(Length::Fixed(300.0)),
                 section("Grid"),
                 caption("SCROLL · CLICK TO SELECT · SHIFT-CLICK TO EXTEND"),
                 container(
