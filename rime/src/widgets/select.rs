@@ -8,7 +8,7 @@
 
 use std::borrow::Borrow;
 
-use iced::widget::{container, pick_list, stack, PickList};
+use iced::widget::{container, opaque, pick_list, stack, PickList, Space};
 use iced::{Alignment, Border, Element, Length, Padding, Pixels, Theme};
 
 use crate::theme::{on_fill, pick_style, tokens};
@@ -32,6 +32,7 @@ where
 {
     list: PickList<'a, T, L, V, M, Theme>,
     width: Length,
+    disabled: bool,
 }
 
 /// A styled dropdown over `options`, showing `selected`, emitting
@@ -79,6 +80,7 @@ where
     Select {
         list,
         width: Length::Shrink,
+        disabled: false,
     }
 }
 
@@ -101,6 +103,13 @@ where
         self
     }
 
+    /// Shown but not chosen from: its text and cap greyed, and a click
+    /// opens nothing. For a setting that does not apply just now.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
     /// Set the label text size.
     pub fn text_size(mut self, size: impl Into<Pixels>) -> Self {
         self.list = self.list.text_size(size);
@@ -117,6 +126,12 @@ where
 {
     fn from(select: Select<'a, T, L, V, M>) -> Self {
         let p = tokens();
+        let disabled = select.disabled;
+        let (cap_fill, chevrons) = if disabled {
+            (p.fill(2.6), p.muted)
+        } else {
+            (p.accent, on_fill(p.accent))
+        };
         // The glyph's text box is the cap's own width with the glyph centred
         // in it, so the chevrons stay centred whatever size they are drawn at.
         let cap = container(
@@ -125,11 +140,11 @@ where
                 .width(Length::Fixed(CAP))
                 .align_x(iced::alignment::Horizontal::Center)
                 .align_y(iced::alignment::Vertical::Center)
-                .color(on_fill(p.accent)),
+                .color(chevrons),
         )
         .center(Length::Fixed(CAP))
         .style(move |_theme| container::Style {
-            background: Some(p.accent.into()),
+            background: Some(cap_fill.into()),
             border: Border {
                 radius: 5.0.into(),
                 ..Border::default()
@@ -145,16 +160,29 @@ where
             Length::Shrink => Length::Shrink,
             _ => Length::Fill,
         };
-        stack![
-            select.list.width(list_width),
+        let mut list = select.list.width(list_width);
+        if disabled {
+            list = list.style(move |theme, _status| pick_list::Style {
+                text_color: p.muted,
+                ..pick_style(theme, pick_list::Status::Active)
+            });
+        }
+        let mut layers = stack![
+            list,
             container(cap)
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .align_x(Alignment::End)
                 .align_y(Alignment::Center)
                 .padding(Padding::default().right(CAP_INSET)),
-        ]
-        .width(select.width)
-        .into()
+        ];
+        if disabled {
+            // A layer over it all that takes every press, so the list
+            // beneath never opens.
+            layers = layers.push(opaque(
+                Space::new().width(Length::Fill).height(Length::Fill),
+            ));
+        }
+        layers.width(select.width).into()
     }
 }

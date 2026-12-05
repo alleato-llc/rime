@@ -76,7 +76,9 @@ pub use disclosure::{disclosure, Disclosure};
 pub use empty_state::{empty_state, EmptyState};
 pub use field::labeled;
 pub use filmstrip::{filmstrip, filmstrip_with, Item as FilmstripItem, State as FilmstripState};
-pub use form::{form_group, form_row, form_switch, CONTROL_WIDTH as FORM_CONTROL_WIDTH};
+pub use form::{
+    form_group, form_row, form_row_disabled, form_switch, CONTROL_WIDTH as FORM_CONTROL_WIDTH,
+};
 pub use grid::{
     grid, CellAlign, Grid, GridCell, Metrics as GridMetrics, Selection as GridSelection,
 };

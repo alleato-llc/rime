@@ -24,7 +24,7 @@ use crate::theme::tokens;
 /// How wide a row's control is, so the controls of a group line up.
 pub const CONTROL_WIDTH: f32 = 220.0;
 /// A row's padding: inside the group's border, above and below its line.
-const ROW_PADDING: [u16; 2] = [8, 12];
+const ROW_PADDING: [u16; 2] = [6, 12];
 /// The group's corner radius.
 const RADIUS: f32 = 8.0;
 
@@ -32,13 +32,32 @@ const RADIUS: f32 = 8.0;
 /// [`CONTROL_WIDTH`] (a control that should fill it is given
 /// `Length::Fill`).
 pub fn form_row<'a, M: 'a>(label: &str, control: impl Into<Element<'a, M>>) -> Element<'a, M> {
+    row_of(label, control, false)
+}
+
+/// A row for a setting that does not apply just now: its label greyed.
+/// Grey its control too (a [`select`](super::select) is
+/// `.disabled(true)`), so it is seen and not changed.
+pub fn form_row_disabled<'a, M: 'a>(
+    label: &str,
+    control: impl Into<Element<'a, M>>,
+) -> Element<'a, M> {
+    row_of(label, control, true)
+}
+
+fn row_of<'a, M: 'a>(
+    label: &str,
+    control: impl Into<Element<'a, M>>,
+    disabled: bool,
+) -> Element<'a, M> {
     let p = tokens();
+    let ink = if disabled { p.muted } else { p.ink };
     // The label is inset, not the row, so the row starts left of its
     // label: the next row, under this label, does not line up with it and
     // is not taken for its control (see `testing::control_under`).
     container(
         row![
-            container(text(label.to_string()).size(13).color(p.ink))
+            container(text(label.to_string()).size(13).color(ink))
                 .padding(iced::Padding::ZERO.left(f32::from(ROW_PADDING[1])))
                 .width(Length::Fill),
             container(control).width(Length::Fixed(CONTROL_WIDTH)),
