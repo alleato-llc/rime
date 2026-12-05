@@ -7,6 +7,15 @@ so current work lives under **Unreleased**.
 ## [Unreleased]
 
 ### Added
+- **`theme::Appearance`** and **`theme::Accent`**: the one look rime's
+  macOS apps share. An appearance (System, Light, Dark) picks macOS's light
+  or dark palette, and an accent (Blue, the default, Royal purple, Teal,
+  Green, Orange, Red, Pink, Graphite) colours it. An app offers these two
+  rather than a catalog of themes.
+- **`native::set_material_appearance`**: the window's material in a chosen
+  light or dark, so an app whose appearance is chosen, not followed, sits on
+  a material that matches it. Only the material is told: the window keeps
+  the system's appearance, so what the system says it is stays true.
 - **`child_window`**: a window of the app drawn over it, for settings, an
   inspector or a file's details: the title bar's strip (a close button,
   the title), an optional toolbar (a settings window's tabs), and a body,

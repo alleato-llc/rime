@@ -31,7 +31,7 @@ text helpers (`grouped`, `hex_dump`).
   channel (`enter`/`scope` set it, `tokens()` reads it — a thread-local, because
   `view()` is synchronous and single-threaded), built-in palettes
   (`DRACULA`/`GITHUB`, plus `MACOS_LIGHT`/`MACOS_DARK` with
-  `Palette::surface_theme` for a native macOS look), `ThemeChoice`, parameterized persistence (`load`/`save`
+  `Palette::surface_theme` for a native macOS look), `Appearance` + `Accent` (the one macOS look the apps share: System/Light/Dark over `MACOS_LIGHT`/`MACOS_DARK`, with an accent colour; what an app offers instead of the catalog), `ThemeChoice`, parameterized persistence (`load`/`save`
   take the path — the *host* owns where), and the style functions
   (`rounded`/`input_style`/`pick_style`/`editor_style`). Split across
   `theme/{mod,palettes,style,registry}.rs`. `theme` also carries the domain-free

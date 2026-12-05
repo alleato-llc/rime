@@ -42,8 +42,8 @@ app-icon = ["dep:resvg", "dep:png"]
 [target.'cfg(target_os = "macos")'.dependencies]
 window-vibrancy = { version = "0.6", optional = true }
 objc2 = { version = "0.6", optional = true }
-objc2-app-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "NSApplication", "NSResponder", "NSImage"] }
-objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSData"] }
+objc2-app-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "NSApplication", "NSResponder", "NSImage", "NSAppearance"] }
+objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSData", "NSString"] }
 raw-window-handle = { version = "0.6", optional = true }
 
 [package.metadata.docs.rs]

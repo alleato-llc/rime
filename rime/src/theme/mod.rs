@@ -17,10 +17,12 @@ use std::path::Path;
 
 use iced::{Color, Theme};
 
+mod appearance;
 mod palettes;
 mod registry;
 mod style;
 
+pub use appearance::{Accent, Appearance};
 pub use palettes::{
     builtin_themes, DRACULA, GITHUB, GRUVBOX_DARK, MACOS_DARK, MACOS_LIGHT, NEON_NIGHTS, NORD,
     PHOSPHOR, SOLARIZED_DARK, SOLARIZED_LIGHT,
