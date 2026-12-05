@@ -426,11 +426,11 @@ pub enum Control {
 
 /// The bounds of the `control` under the text `label`: same left edge,
 /// starting underneath it within a row's height. "Underneath" matters: the
-/// column holding a label and its control starts *at* the label. A label
-/// with no control under it may have one beside it, on its right in the
-/// same row, as a [`form_row`](crate::widgets::form_row) lays them out
-/// (which is why a form row starts left of its label: the next row is no
-/// label's control). Panics if there is neither.
+/// column holding a label and its control starts *at* the label. A control
+/// beside the label, on its right and centred on its line, as a
+/// [`form_row`](crate::widgets::form_row) lays them out, is looked for
+/// first: in a form, the next row's parts start under the label and are no
+/// label's control. Panics if there is neither.
 pub fn control_under<M>(ui: &mut Simulator<'_, M>, label: &str, control: Control) -> Rectangle {
     let label_bounds = ui
         .find(label)
@@ -442,10 +442,10 @@ pub fn control_under<M>(ui: &mut Simulator<'_, M>, label: &str, control: Control
             && bounds.y <= label_bounds.y + label_bounds.height + 48.0
     };
     let middle = label_bounds.center_y();
+    // Beside: on its right, centred on the label's line, as a form row
+    // centres them; a control of another column is not.
     let beside = move |bounds: Rectangle| {
-        bounds.x >= label_bounds.x + label_bounds.width
-            && bounds.y <= middle
-            && middle <= bounds.y + bounds.height
+        bounds.x >= label_bounds.x + label_bounds.width && (bounds.center_y() - middle).abs() < 2.0
     };
     let find = |ui: &mut Simulator<'_, M>, side: bool| {
         let near = move |b: Rectangle| if side { beside(b) } else { below(b) };
@@ -467,8 +467,8 @@ pub fn control_under<M>(ui: &mut Simulator<'_, M>, label: &str, control: Control
         )
         .ok()
     };
-    find(ui, false)
-        .or_else(|| find(ui, true))
+    find(ui, true)
+        .or_else(|| find(ui, false))
         .unwrap_or_else(|| panic!("no control under or beside {label:?}"))
 }
 
