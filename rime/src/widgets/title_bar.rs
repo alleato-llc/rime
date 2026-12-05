@@ -53,6 +53,7 @@ pub struct TitleBar<'a, M> {
     close: Option<M>,
     minimize: Option<M>,
     zoom: Option<M>,
+    translucent: bool,
 }
 
 /// A title bar showing `title`, with nothing to press until it is given
@@ -66,6 +67,7 @@ pub fn title_bar<'a, M>(title: &'a str) -> TitleBar<'a, M> {
         close: None,
         minimize: None,
         zoom: None,
+        translucent: false,
     }
 }
 
@@ -98,6 +100,14 @@ impl<'a, M> TitleBar<'a, M> {
         self.minimize = Some(message);
         self
     }
+    /// Paint no background, so the window's material
+    /// ([`native::apply_material`](crate::native)) shows through the bar
+    /// as it does through the rest of the window, with no seam between.
+    pub fn translucent(mut self, translucent: bool) -> Self {
+        self.translucent = translucent;
+        self
+    }
+
     /// The zoom button, and what it (and a double-click on the bar) sends.
     pub fn on_zoom(mut self, message: M) -> Self {
         self.zoom = Some(message);
@@ -196,7 +206,11 @@ impl<'a, M: Clone + 'a> From<TitleBar<'a, M>> for Element<'a, M> {
         iced::widget::column![
             container(content)
                 .width(Length::Fill)
-                .style(move |_| container::background(background)),
+                .style(move |_| if bar.translucent {
+                    container::Style::default()
+                } else {
+                    container::background(background)
+                }),
             container(Space::new())
                 .width(Length::Fill)
                 .height(Length::Fixed(1.0))

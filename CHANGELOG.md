@@ -16,6 +16,8 @@ so current work lives under **Unreleased**.
   light or dark, so an app whose appearance is chosen, not followed, sits on
   a material that matches it. Only the material is told: the window keeps
   the system's appearance, so what the system says it is stays true.
+- **`title_bar`**: `.translucent(true)` paints no background, so the
+  window's material shows through the bar with no seam.
 - **`child_window`**: a window of the app drawn over it, for settings, an
   inspector or a file's details: the title bar's strip (a close button,
   the title), an optional toolbar (a settings window's tabs), and a body,
