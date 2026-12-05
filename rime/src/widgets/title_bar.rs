@@ -4,10 +4,11 @@
 //! Reach for it when the system's title bar is hidden and the window should
 //! look like the rest of the app in every theme. On macOS that is
 //! [`native::window_settings`](crate::native) (the title bar hidden, the
-//! content drawn up to the top edge) with
-//! [`native::hide_window_buttons`](crate::native), which hides the system's
-//! buttons but keeps the real window: its rounded corners, shadow, edge
-//! resizing, full screen and tiling.
+//! content drawn up to the top edge). There the bar keeps the system's own
+//! buttons ([`TitleBar::system_buttons`]): the real red, yellow and green
+//! ones float over its left end, which it leaves clear, and it is as tall
+//! as the system's title bar so they sit on its middle. Elsewhere, or with
+//! [`native::hide_window_buttons`](crate::native), it draws its own.
 //!
 //! Stateless like the rest of the kit: it reports intent, and the host turns
 //! it into the window commands (`iced::window::drag`, `close`, `minimize`,
@@ -25,8 +26,16 @@ use iced::{Alignment, Border, Color, Element, Length, Point, Rectangle, Renderer
 
 use crate::theme::{on_fill, tokens};
 
-/// The bar's height, in logical pixels.
+/// The bar's height, in logical pixels, when it draws its own buttons.
 pub const HEIGHT: f32 = 32.0;
+/// Its height with the system's buttons: macOS's title bar's, so they sit
+/// on the bar's middle.
+pub const SYSTEM_HEIGHT: f32 = 28.0;
+/// The room the system's buttons take at the bar's left (macOS).
+pub const SYSTEM_BUTTONS: f32 = 70.0;
+/// The room kept between the icon at the bar's end and the window's edge,
+/// clear of the window's rounded corner.
+const END_MARGIN: f32 = 14.0;
 /// A window button's diameter.
 pub(super) const BUTTON: f32 = 14.0;
 /// The room between the buttons, and before the first.
@@ -54,6 +63,7 @@ pub struct TitleBar<'a, M> {
     minimize: Option<M>,
     zoom: Option<M>,
     translucent: bool,
+    system_buttons: bool,
 }
 
 /// A title bar showing `title`, with nothing to press until it is given
@@ -68,6 +78,7 @@ pub fn title_bar<'a, M>(title: &'a str) -> TitleBar<'a, M> {
         minimize: None,
         zoom: None,
         translucent: false,
+        system_buttons: false,
     }
 }
 
@@ -108,6 +119,16 @@ impl<'a, M> TitleBar<'a, M> {
         self
     }
 
+    /// Leave the window's buttons to the system (macOS's traffic lights,
+    /// kept by not calling `native::hide_window_buttons`): none are drawn,
+    /// their room at the left is left clear, and the bar is the system
+    /// title bar's height ([`SYSTEM_HEIGHT`]). The messages given for close
+    /// and minimize go unused; zoom's still answers a double-click.
+    pub fn system_buttons(mut self, system: bool) -> Self {
+        self.system_buttons = system;
+        self
+    }
+
     /// The zoom button, and what it (and a double-click on the bar) sends.
     pub fn on_zoom(mut self, message: M) -> Self {
         self.zoom = Some(message);
@@ -138,21 +159,27 @@ impl<'a, M: Clone + 'a> From<TitleBar<'a, M>> for Element<'a, M> {
         let p = tokens();
         let mut buttons = row![].spacing(GAP).align_y(Alignment::Center);
         let mut count = 0;
-        for (glyph, id, message) in [
-            (Glyph::Close, CLOSE, bar.close),
-            (Glyph::Minimize, MINIMIZE, bar.minimize),
-            (Glyph::Zoom, ZOOM, bar.zoom.clone()),
-        ] {
-            if let Some(message) = message {
-                buttons = buttons.push(window_button(id, glyph, message));
-                count += 1;
+        if !bar.system_buttons {
+            for (glyph, id, message) in [
+                (Glyph::Close, CLOSE, bar.close),
+                (Glyph::Minimize, MINIMIZE, bar.minimize),
+                (Glyph::Zoom, ZOOM, bar.zoom.clone()),
+            ] {
+                if let Some(message) = message {
+                    buttons = buttons.push(window_button(id, glyph, message));
+                    count += 1;
+                }
             }
         }
+        let (height, buttons_width) = if bar.system_buttons {
+            (SYSTEM_HEIGHT, SYSTEM_BUTTONS)
+        } else {
+            (HEIGHT, GAP + count as f32 * (BUTTON + GAP))
+        };
         // As wide as the buttons, on the right too, so the title is centred
         // on the window, not on what is left of it.
         let at_end = bar.icon.is_some() && bar.icon_place == IconPlace::End;
-        let side =
-            (GAP + count as f32 * (BUTTON + GAP)).max(if at_end { ICON + 2.0 * GAP } else { 0.0 });
+        let side = buttons_width.max(if at_end { ICON + 2.0 * END_MARGIN } else { 0.0 });
         let image = |icon| {
             iced::widget::image(icon)
                 .width(Length::Fixed(ICON))
@@ -191,7 +218,7 @@ impl<'a, M: Clone + 'a> From<TitleBar<'a, M>> for Element<'a, M> {
             match end {
                 Some(icon) => Element::from(
                     container(icon)
-                        .padding(iced::Padding::ZERO.right(GAP))
+                        .padding(iced::Padding::ZERO.right(END_MARGIN))
                         .width(Length::Fixed(side))
                         .align_right(Length::Fixed(side))
                         .center_y(Length::Fill),
@@ -199,7 +226,7 @@ impl<'a, M: Clone + 'a> From<TitleBar<'a, M>> for Element<'a, M> {
                 None => Space::new().width(Length::Fixed(side)).into(),
             },
         ]
-        .height(Length::Fixed(HEIGHT));
+        .height(Length::Fixed(height));
         let (background, hairline) = (p.bg, p.hairline);
         // A line under it, in the palette's hairline, parts it from the
         // window's content.

@@ -187,3 +187,36 @@ fn surface_theme_fields_take_surface_and_hairline() {
         p.bg
     );
 }
+
+/// `top` laid over the opaque `under`.
+fn over(top: Color, under: Color) -> Color {
+    let blend = |a: f32, b: f32| a * top.a + b * (1.0 - top.a);
+    Color::from_rgb(
+        blend(top.r, under.r),
+        blend(top.g, under.g),
+        blend(top.b, under.b),
+    )
+}
+
+#[test]
+fn the_tinted_dark_material_stays_darker_than_its_panes() {
+    // The dark material over a light desktop, as a real window showed it.
+    let material = Color::from_rgb8(0x4d, 0x4d, 0x4d);
+    let p = MACOS_DARK;
+    let tinted = over(p.window_tint(), material);
+    let luma = |c: Color| 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    assert!(luma(tinted) <= luma(p.surface), "{tinted:?}");
+}
+
+#[test]
+fn the_tints_are_see_through_and_keep_their_colour() {
+    for p in [MACOS_LIGHT, MACOS_DARK] {
+        for (tint, of) in [
+            (p.window_tint(), p.bg),
+            (p.translucent_surface(), p.surface),
+        ] {
+            assert!(tint.a > 0.0 && tint.a < 1.0);
+            assert_eq!((tint.r, tint.g, tint.b), (of.r, of.g, of.b));
+        }
+    }
+}

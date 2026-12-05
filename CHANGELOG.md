@@ -18,6 +18,15 @@ so current work lives under **Unreleased**.
   the system's appearance, so what the system says it is stays true.
 - **`title_bar`**: `.translucent(true)` paints no background, so the
   window's material shows through the bar with no seam.
+- **`title_bar`**: `.system_buttons(true)` keeps macOS's own red, yellow
+  and green buttons: none are drawn, their room at the left is kept clear,
+  and the bar is the system title bar's height (28) so they sit on its
+  middle. An icon at the bar's end keeps clear of the window's corner.
+- **`Palette::window_tint`** and **`Palette::translucent_surface`**: what a
+  host paints over the window's material. The tint keeps a dark material
+  over a light desktop from coming out lighter than the panes on it; the
+  translucent surface is for panes that let the material show, as macOS's
+  sidebars do.
 - **`child_window`**: a window of the app drawn over it, for settings, an
   inspector or a file's details: the title bar's strip (a close button,
   the title), an optional toolbar (a settings window's tabs), and a body,

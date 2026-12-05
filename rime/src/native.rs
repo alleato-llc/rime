@@ -16,9 +16,11 @@
 //! capture. After changing how a host uses this module, run the app and look
 //! at the real window (`screencapture -x` sees it).
 //!
-//! [`hide_window_buttons`] goes one step further for a host that draws its
-//! own title bar ([`title_bar`](crate::widgets::title_bar)): the system's
-//! buttons are hidden, the window's frame kept.
+//! A host that draws its own title bar ([`title_bar`](crate::widgets::title_bar))
+//! keeps the system's buttons with `.system_buttons(true)`, or hides them with
+//! [`hide_window_buttons`] and lets the bar draw its own. Over the material
+//! it paints [`Palette::window_tint`](crate::theme::Palette::window_tint),
+//! not nothing, so the window keeps the palette's tone.
 //!
 //! The module holds rime's only `unsafe` code, five blocks, each with its
 //! reason.

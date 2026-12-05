@@ -105,6 +105,29 @@ impl Palette {
         mix(self.surface, self.ink, base * weight)
     }
 
+    /// What a host paints over the window's material
+    /// ([`native::apply_material`](crate::native)) in place of `bg`: `bg`,
+    /// partly see-through. The material alone takes its tone from what lies
+    /// behind the window, and a dark one over a light desktop comes out
+    /// lighter than the panes on it, which reads backwards; the tint keeps
+    /// it in the palette's tone, with the desktop's colour still showing.
+    pub fn window_tint(&self) -> Color {
+        Color {
+            a: if self.is_dark() { 0.72 } else { 0.4 },
+            ..self.bg
+        }
+    }
+
+    /// A pane that lets the material show through, as macOS's sidebars do:
+    /// `surface`, partly see-through. For the panes beside the content, not
+    /// the content itself (a list read at length stays on `surface`).
+    pub fn translucent_surface(&self) -> Color {
+        Color {
+            a: if self.is_dark() { 0.55 } else { 0.6 },
+            ..self.surface
+        }
+    }
+
     /// Like [`iced_theme`](Self::iced_theme), but for a host whose built-in
     /// inputs sit on `surface` (inside a [`card`](crate::widgets::card)) rather
     /// than on the window background.
