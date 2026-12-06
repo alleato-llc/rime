@@ -128,3 +128,75 @@ fn a_zero_or_missing_override_falls_back_to_the_default_width() {
     assert_eq!(g.col_width(1), 120.0);
     assert_eq!(g.col_left(2), 90.0 + 120.0);
 }
+
+fn sized(rows: usize, cols: usize) -> Grid<'static, ()> {
+    // Default metrics: rows 22 tall, columns 90 wide, headers 22 tall and 48
+    // wide, so the first body cell starts at (48, 22).
+    sample(rows, cols)
+}
+
+fn bounds() -> Rectangle {
+    Rectangle {
+        x: 0.0,
+        y: 0.0,
+        width: 600.0,
+        height: 400.0,
+    }
+}
+
+#[test]
+fn a_press_lands_on_a_cell_a_header_or_the_corner() {
+    let g = sized(10, 5);
+    assert_eq!(g.hit(bounds(), Point::new(10.0, 10.0)), Some(Hit::Corner));
+    assert_eq!(
+        g.hit(bounds(), Point::new(48.0 + 95.0, 10.0)),
+        Some(Hit::Column(1))
+    );
+    assert_eq!(
+        g.hit(bounds(), Point::new(10.0, 22.0 + 50.0)),
+        Some(Hit::Row(2))
+    );
+    assert_eq!(
+        g.hit(bounds(), Point::new(48.0 + 185.0, 22.0 + 23.0)),
+        Some(Hit::Cell(1, 2))
+    );
+    // Past the last column or row is nothing.
+    assert_eq!(g.hit(bounds(), Point::new(48.0 + 460.0, 30.0)), None);
+    assert_eq!(g.hit(bounds(), Point::new(60.0, 22.0 + 230.0)), None);
+}
+
+#[test]
+fn a_header_selects_its_whole_column_or_row_and_the_corner_everything() {
+    let g = sized(10, 5);
+    assert_eq!(
+        g.selects_for(Hit::Column(3), false),
+        vec![(0, 3, false), (9, 3, true)]
+    );
+    assert_eq!(g.selects_for(Hit::Column(1), true), vec![(9, 1, true)]);
+    assert_eq!(
+        g.selects_for(Hit::Row(4), false),
+        vec![(4, 0, false), (4, 4, true)]
+    );
+    assert_eq!(
+        g.selects_for(Hit::Corner, false),
+        vec![(0, 0, false), (9, 4, true)]
+    );
+    assert_eq!(g.selects_for(Hit::Cell(2, 2), true), vec![(2, 2, true)]);
+}
+
+#[test]
+fn a_drag_reaches_the_cell_under_the_pointer_or_the_nearest_edge() {
+    let g = sized(10, 5);
+    assert_eq!(
+        g.drag_cell(bounds(), Point::new(48.0 + 185.0, 22.0 + 50.0)),
+        (2, 2)
+    );
+    // Above and left of the body: the first row and column.
+    assert_eq!(g.drag_cell(bounds(), Point::new(-40.0, -40.0)), (0, 0));
+    // Beyond the last row and column: the last ones.
+    assert_eq!(g.drag_cell(bounds(), Point::new(2000.0, 2000.0)), (9, 4));
+    // A drag from a header keeps whole columns or rows.
+    assert_eq!(g.drag_select(Drag::Columns, (3, 2)), (9, 2));
+    assert_eq!(g.drag_select(Drag::Rows, (3, 2)), (3, 4));
+    assert_eq!(g.drag_select(Drag::Cells, (3, 2)), (3, 2));
+}
