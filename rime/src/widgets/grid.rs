@@ -263,6 +263,9 @@ pub struct Grid<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
     overlays: Vec<CellOverlay<'a, Message, Theme, Renderer>>,
     width: Length,
     height: Length,
+    /// The body font at build time (`None`: the renderer's default), as
+    /// rime's typography asks of a widget that draws its own text.
+    font: Option<iced::Font>,
 }
 
 /// A virtualized grid of `rows`×`cols`, drawing each visible cell from
@@ -289,6 +292,7 @@ pub fn grid<'a, Message, Theme, Renderer>(
         overlays: Vec::new(),
         width: Length::Fill,
         height: Length::Fill,
+        font: crate::typography::fonts().body,
     }
 }
 
@@ -560,7 +564,7 @@ impl<'a, Message, Theme, Renderer> Grid<'a, Message, Theme, Renderer> {
 impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Grid<'_, Message, Theme, Renderer>
 where
-    Renderer: text::Renderer,
+    Renderer: text::Renderer<Font = iced::Font>,
 {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
@@ -895,7 +899,7 @@ where
         let offset = self.clamped_offset(body);
         let palette = self.palette;
         let metrics = self.metrics;
-        let font = renderer.default_font();
+        let font = self.font.unwrap_or_else(|| renderer.default_font());
 
         // Whole-widget background.
         fill(renderer, bounds, palette.bg);
@@ -1080,7 +1084,7 @@ impl<'a, Message, Theme, Renderer> From<Grid<'a, Message, Theme, Renderer>>
 where
     Message: 'a,
     Theme: 'a,
-    Renderer: text::Renderer + 'a,
+    Renderer: text::Renderer<Font = iced::Font> + 'a,
 {
     fn from(grid: Grid<'a, Message, Theme, Renderer>) -> Self {
         Element::new(grid)
