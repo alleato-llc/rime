@@ -16,11 +16,14 @@
 //! capture. After changing how a host uses this module, run the app and look
 //! at the real window (`screencapture -x` sees it).
 //!
-//! [`hide_window_buttons`] goes one step further for a host that draws its
-//! own title bar ([`title_bar`](crate::widgets::title_bar)): the system's
-//! buttons are hidden, the window's frame kept.
+//! A host that draws its own title bar ([`title_bar`](crate::widgets::title_bar))
+//! keeps the system's buttons with `.system_buttons(true)`, or hides them with
+//! [`hide_window_buttons`] and lets the bar draw its own. Over the material
+//! it paints [`Palette::window_tint`](crate::theme::Palette::window_tint),
+//! not nothing, so the window keeps the palette's tone, as see-through as
+//! the user chose ([`Palette::translucency`](crate::theme::Palette::translucency)).
 //!
-//! The module holds rime's only `unsafe` code, three blocks, each with its
+//! The module holds rime's only `unsafe` code, five blocks, each with its
 //! reason.
 
 use iced::window;
@@ -89,6 +92,63 @@ pub fn apply_material(window: &dyn window::Window) -> Result<(), String> {
 pub fn apply_material(_window: &dyn window::Window) -> Result<(), String> {
     Err("the window material is macOS only".to_string())
 }
+
+/// Make the window's material light (`Some(false)`), dark (`Some(true)`),
+/// or as the system is (`None`), so it matches an app whose appearance is
+/// chosen rather than followed. Only the material is told: the window
+/// itself keeps the system's appearance, so what the system says it is
+/// (`iced::system::theme`) stays true. Call it from `iced::window::run`
+/// after [`apply_material`], and again whenever the appearance changes.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn set_material_appearance(window: &dyn window::Window, dark: Option<bool>) {
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+    use objc2_app_kit::{NSAppearance, NSAppearanceNameAqua, NSAppearanceNameDarkAqua};
+    use raw_window_handle::RawWindowHandle;
+
+    let Ok(handle) = window.window_handle() else {
+        return;
+    };
+    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
+        return;
+    };
+    let view: *mut AnyObject = handle.ns_view.as_ptr().cast();
+    // SAFETY: the appearance names are AppKit's own constants, read on the
+    // main thread where AppKit runs.
+    let appearance = dark.and_then(|dark| unsafe {
+        NSAppearance::appearanceNamed(if dark {
+            NSAppearanceNameDarkAqua
+        } else {
+            NSAppearanceNameAqua
+        })
+    });
+    let appearance: *const NSAppearance = appearance
+        .as_ref()
+        .map_or(std::ptr::null(), objc2::rc::Retained::as_ptr);
+    // SAFETY: `ns_view` is the live NSView of a window borrowed for this
+    // call, on the main thread (iced runs window callbacks there). The
+    // messages are NSView's `subviews`, NSArray's `count` and
+    // `objectAtIndex:`, NSObject's `isKindOfClass:` and NSView's
+    // `setAppearance:` (which takes nil, meaning "as the window is"), each
+    // with the types AppKit declares. `appearance` lives until the end of
+    // this function, past the last message that uses it.
+    unsafe {
+        let subviews: *mut AnyObject = msg_send![view, subviews];
+        let count: usize = msg_send![subviews, count];
+        for index in 0..count {
+            let subview: *mut AnyObject = msg_send![subviews, objectAtIndex: index];
+            let is_material: bool = msg_send![subview, isKindOfClass: class!(NSVisualEffectView)];
+            if is_material {
+                let _: () = msg_send![subview, setAppearance: appearance];
+            }
+        }
+    }
+}
+
+/// No material off macOS, so nothing to tell.
+#[cfg(not(target_os = "macos"))]
+pub fn set_material_appearance(_window: &dyn window::Window, _dark: Option<bool>) {}
 
 /// Hide the window's own close, minimize and zoom buttons (the traffic
 /// lights), for a host that draws its own in

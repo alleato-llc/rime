@@ -16,13 +16,16 @@ pub mod button;
 mod card;
 pub mod chart;
 pub mod checkerboard;
+pub mod child_window;
 mod color_field;
 mod context_menu;
+pub mod date_picker;
 mod dialog;
 mod disclosure;
 mod empty_state;
 mod field;
 pub mod filmstrip;
+mod form;
 pub mod grid;
 mod header;
 mod hex_view;
@@ -66,13 +69,18 @@ pub use board::{board, Board, Edit as BoardEdit, Placement};
 pub use card::card;
 pub use chart::{line_chart, sparkline, LineChart, Series, SparkSeries, Sparkline};
 pub use checkerboard::{checkerboard, checkerboard_sized};
+pub use child_window::{child_window, ChildWindow};
 pub use color_field::color_field;
 pub use context_menu::{context_menu, context_menu_in};
+pub use date_picker::{calendar, date_field, Ymd};
 pub use dialog::dialog;
 pub use disclosure::{disclosure, Disclosure};
 pub use empty_state::{empty_state, EmptyState};
 pub use field::labeled;
 pub use filmstrip::{filmstrip, filmstrip_with, Item as FilmstripItem, State as FilmstripState};
+pub use form::{
+    form_group, form_row, form_row_disabled, form_switch, CONTROL_WIDTH as FORM_CONTROL_WIDTH,
+};
 pub use grid::{
     grid, CellAlign, Grid, GridCell, Metrics as GridMetrics, Selection as GridSelection,
 };

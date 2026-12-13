@@ -98,3 +98,21 @@ fn an_icon_at_the_end_sits_at_the_far_right() {
     assert!(!red_at.is_empty(), "the icon is drawn");
     assert!(red_at.iter().all(|&x| x > w * 9 / 10), "{red_at:?} of {w}");
 }
+
+#[test]
+fn with_the_system_buttons_none_are_drawn_and_their_room_is_kept() {
+    let bar: Element<'static, Msg> = title_bar("Player")
+        .on_drag(Msg::Drag)
+        .on_close(Msg::Close)
+        .on_minimize(Msg::Minimize)
+        .on_zoom(Msg::Zoom)
+        .system_buttons(true)
+        .into();
+    let mut ui = simulator(Size::new(600.0, HEIGHT + 1.0), bar);
+    for id in [CLOSE, MINIMIZE, ZOOM] {
+        assert!(ui.find(iced::widget::Id::new(id)).is_err(), "{id} drawn");
+    }
+    let drag = ui.find(iced::widget::Id::new(DRAG)).unwrap().bounds();
+    assert_eq!(drag.x, SYSTEM_BUTTONS);
+    assert_eq!(drag.height, SYSTEM_HEIGHT);
+}

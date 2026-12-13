@@ -185,3 +185,85 @@ fn pick_under_says_when_a_menu_opens_above() {
     };
     picks.pick_under("Bottom", 0);
 }
+
+/// Two dropdowns in a form, each beside its label, a line between them.
+struct Form {
+    first: Option<&'static str>,
+    second: Option<&'static str>,
+}
+
+impl Harness for Form {
+    type Message = Pick;
+
+    fn view(&self) -> Element<'_, Pick> {
+        use crate::widgets::{form_group, form_row, select};
+        form_group(
+            None,
+            vec![
+                form_row(
+                    "First",
+                    select(&OPTIONS[..], self.first, Pick::Top).width(iced::Length::Fill),
+                ),
+                form_row(
+                    "Second",
+                    select(&OPTIONS[..], self.second, Pick::Bottom).width(iced::Length::Fill),
+                ),
+            ],
+        )
+    }
+
+    fn send(&mut self, message: Pick) {
+        match message {
+            Pick::Top(o) => self.first = Some(o),
+            Pick::Bottom(o) => self.second = Some(o),
+        }
+    }
+
+    fn size(&self) -> Size {
+        Size::new(500.0, 400.0)
+    }
+}
+
+#[test]
+fn a_dropdown_beside_its_label_is_picked_too() {
+    let mut form = Form {
+        first: None,
+        second: None,
+    };
+    form.pick_among_under("First", 1, 3);
+    assert_eq!(form.first, Some("Two"));
+    form.pick_among_under("Second", 2, 3);
+    assert_eq!(form.second, Some("Three"));
+}
+
+/// A disabled dropdown beside its label, greyed.
+struct Disabled;
+
+impl Harness for Disabled {
+    type Message = Pick;
+
+    fn view(&self) -> Element<'_, Pick> {
+        use crate::widgets::{form_group, form_row_disabled, select};
+        form_group(
+            None,
+            vec![form_row_disabled(
+                "First",
+                select(&OPTIONS[..], Some("One"), Pick::Top)
+                    .disabled(true)
+                    .width(iced::Length::Fill),
+            )],
+        )
+    }
+
+    fn send(&mut self, _: Pick) {}
+
+    fn size(&self) -> Size {
+        Size::new(500.0, 400.0)
+    }
+}
+
+#[test]
+#[should_panic(expected = "did nothing")]
+fn a_disabled_dropdown_opens_nothing() {
+    Disabled.pick_among_under("First", 1, 3);
+}

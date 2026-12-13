@@ -419,14 +419,18 @@ pub enum Control {
     /// [`secure_input`](crate::widgets::secure_input).
     Focusable,
     /// A dropdown ([`select`](crate::widgets::select) or iced's pick list):
-    /// found as its cap's container, one row high.
+    /// found as its cap's container, one row high (a container thinner
+    /// than text, such as a form's dividing line, is not one).
     Select,
 }
 
 /// The bounds of the `control` under the text `label`: same left edge,
 /// starting underneath it within a row's height. "Underneath" matters: the
-/// column holding a label and its control starts *at* the label. Panics if
-/// there is none.
+/// column holding a label and its control starts *at* the label. A control
+/// beside the label, on its right and centred on its line, as a
+/// [`form_row`](crate::widgets::form_row) lays them out, is looked for
+/// first: in a form, the next row's parts start under the label and are no
+/// label's control. Panics if there is neither.
 pub fn control_under<M>(ui: &mut Simulator<'_, M>, label: &str, control: Control) -> Rectangle {
     let label_bounds = ui
         .find(label)
@@ -437,23 +441,35 @@ pub fn control_under<M>(ui: &mut Simulator<'_, M>, label: &str, control: Control
             && bounds.y >= label_bounds.y + label_bounds.height
             && bounds.y <= label_bounds.y + label_bounds.height + 48.0
     };
-    ui.find(
-        move |candidate: Candidate<'_>| match (control, &candidate) {
-            (Control::TextInput, Candidate::TextInput { bounds, .. }) if below(*bounds) => {
-                Some(*bounds)
-            }
-            (Control::Focusable, Candidate::Focusable { bounds, .. }) if below(*bounds) => {
-                Some(*bounds)
-            }
-            (Control::Select, Candidate::Container { bounds, .. })
-                if below(*bounds) && bounds.height < 60.0 =>
-            {
-                Some(*bounds)
-            }
-            _ => None,
-        },
-    )
-    .unwrap_or_else(|e| panic!("no control under {label:?}: {e:?}"))
+    let middle = label_bounds.center_y();
+    // Beside: on its right, centred on the label's line, as a form row
+    // centres them; a control of another column is not.
+    let beside = move |bounds: Rectangle| {
+        bounds.x >= label_bounds.x + label_bounds.width && (bounds.center_y() - middle).abs() < 2.0
+    };
+    let find = |ui: &mut Simulator<'_, M>, side: bool| {
+        let near = move |b: Rectangle| if side { beside(b) } else { below(b) };
+        ui.find(
+            move |candidate: Candidate<'_>| match (control, &candidate) {
+                (Control::TextInput, Candidate::TextInput { bounds, .. }) if near(*bounds) => {
+                    Some(*bounds)
+                }
+                (Control::Focusable, Candidate::Focusable { bounds, .. }) if near(*bounds) => {
+                    Some(*bounds)
+                }
+                (Control::Select, Candidate::Container { bounds, .. })
+                    if near(*bounds) && (12.0..60.0).contains(&bounds.height) =>
+                {
+                    Some(*bounds)
+                }
+                _ => None,
+            },
+        )
+        .ok()
+    };
+    find(ui, true)
+        .or_else(|| find(ui, false))
+        .unwrap_or_else(|| panic!("no control under or beside {label:?}"))
 }
 
 /// Move the pointer to `point`, then click, as a real pointer does. A

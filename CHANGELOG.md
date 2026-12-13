@@ -7,6 +7,39 @@ so current work lives under **Unreleased**.
 ## [Unreleased]
 
 ### Added
+- **`theme::Appearance`** and **`theme::Accent`**: the one look rime's
+  macOS apps share. An appearance (System, Light, Dark) picks macOS's light
+  or dark palette, and an accent (Blue, the default, Royal purple, Teal,
+  Green, Orange, Red, Pink, Graphite) colours it. An app offers these two
+  rather than a catalog of themes.
+- **`native::set_material_appearance`**: the window's material in a chosen
+  light or dark, so an app whose appearance is chosen, not followed, sits on
+  a material that matches it. Only the material is told: the window keeps
+  the system's appearance, so what the system says it is stays true.
+- **`title_bar`**: `.translucent(true)` paints no background, so the
+  window's material shows through the bar with no seam.
+- **`title_bar`**: `.system_buttons(true)` keeps macOS's own red, yellow
+  and green buttons: none are drawn, their room at the left is kept clear,
+  and the bar is the system title bar's height (28) so they sit on its
+  middle. An icon at the bar's end keeps clear of the window's corner.
+- **`Palette::window_tint`**, **`Palette::translucent_surface`** and
+  **`Palette::translucency`**: how see-through a window is (0 to 1, a
+  chosen percentage or the palette's own default, 28% dark, 60% light) and what a
+  host paints over the window's material. The tint keeps a dark material
+  over a light desktop from coming out lighter than the panes on it; the
+  translucent surface is for panes that let the material show, as macOS's
+  sidebars do.
+- **`child_window`**: a window of the app drawn over it, for settings, an
+  inspector or a file's details: the title bar's strip (a close button,
+  the title), an optional toolbar (a settings window's tabs), and a body,
+  on the window's background, rounded and shadowed, over a light scrim. A
+  click beside it does nothing; the close button sends `on_close`.
+- **`form`**: `form_group`, `form_row` and `form_switch`, a settings form
+  as macOS lays one out: a label on the left of each control, rows in a
+  rounded group with a line between them, a caption over a group.
+- **`testing`**: the `_under` helpers also find a control beside its
+  label, on its right, as a form row lays them out; a container thinner
+  than text is no longer taken for a dropdown.
 - **`disclosure`**: `.plain()` draws the label in the body font, for a
   disclosure that is an item of a list (a playlist in a sidebar) rather
   than a section's title.

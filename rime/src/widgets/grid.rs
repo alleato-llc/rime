@@ -12,10 +12,13 @@
 //! **State stays with the caller** (the rime rule): scroll `offset` and the
 //! [`Selection`] are inputs, not fields the widget mutates. Wheel scrolling
 //! reports a new clamped offset via `on_scroll`; a click reports `(row, col,
-//! extend)` via `on_select` (`extend` = shift held). The host stores both and
+//! extend)` via `on_select` (`extend` = shift held). Selecting more than one
+//! cell is the same message with `extend` set: dragging from a cell, or
+//! clicking a row header, a column header or the corner (a whole row, column
+//! or the sheet: a select then an extend). The host stores both and
 //! passes them back next render — the Elm loop. The only widget-internal state
 //! is the live keyboard modifiers, tracked so a click knows whether shift is
-//! down.
+//! down, and the drag in progress.
 //!
 //! Perf invariants (ported from the SwiftUI grid they replace): the cell
 //! provider must be cheap — it's called once per *visible* cell per frame, so
@@ -57,6 +60,12 @@ pub struct GridCell {
     pub text_color: Option<Color>,
     /// Cell fill; `None` uses the palette's `bg`.
     pub background: Option<Color>,
+    /// A second, quieter run of text after `text`, such as when a row's
+    /// item falls (`Student loan  5th, 20th`). Drawn smaller, in
+    /// `detail_color`.
+    pub detail: Option<String>,
+    /// The detail's color; `None` uses the palette's `muted`.
+    pub detail_color: Option<Color>,
 }
 
 impl GridCell {
@@ -88,6 +97,17 @@ impl GridCell {
 
     pub fn background(mut self, color: Color) -> Self {
         self.background = Some(color);
+        self
+    }
+
+    /// Text after the cell's own, set apart: smaller and muted.
+    pub fn detail(mut self, detail: impl Into<String>) -> Self {
+        self.detail = Some(detail.into());
+        self
+    }
+
+    pub fn detail_color(mut self, color: Color) -> Self {
+        self.detail_color = Some(color);
         self
     }
 }
@@ -155,6 +175,9 @@ impl Default for Metrics {
 }
 
 const TEXT_SIZE: f32 = 13.0;
+/// A cell's detail is a step smaller than its text, and this far after it.
+const DETAIL_SIZE: f32 = 11.5;
+const DETAIL_GAP: f32 = 6.0;
 const CELL_PAD: f32 = 6.0;
 /// How close (px) the pointer must be to a column's right border, in the header
 /// strip, to grab it for a resize drag.
@@ -171,15 +194,35 @@ struct Resizing {
     start_width: f32,
 }
 
+/// What a press in the grid began dragging over: cells, or whole columns or
+/// rows from their headers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Drag {
+    Cells,
+    Columns,
+    Rows,
+}
+
+/// Where a press landed: a body cell, a column's header, a row's header, or
+/// the corner box.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Hit {
+    Cell(usize, usize),
+    Column(usize),
+    Row(usize),
+    Corner,
+}
+
 /// Widget-internal transient state: the live modifiers (so a mouse press knows
 /// whether shift is held — mouse events don't carry modifiers in iced), the
-/// last click's time+cell for double-click detection, and any active
-/// column-resize drag.
+/// last click's time+cell for double-click detection, any active
+/// column-resize drag, and any selection drag with the cell it last reported.
 #[derive(Default)]
 struct State {
     modifiers: keyboard::Modifiers,
     last_click: Option<(Instant, usize, usize)>,
     resizing: Option<Resizing>,
+    dragging: Option<(Drag, (usize, usize))>,
 }
 
 type CellFn<'a> = Box<dyn Fn(usize, usize) -> GridCell + 'a>;
@@ -220,6 +263,9 @@ pub struct Grid<'a, Message, Theme = iced::Theme, Renderer = iced::Renderer> {
     overlays: Vec<CellOverlay<'a, Message, Theme, Renderer>>,
     width: Length,
     height: Length,
+    /// The body font at build time (`None`: the renderer's default), as
+    /// rime's typography asks of a widget that draws its own text.
+    font: Option<iced::Font>,
 }
 
 /// A virtualized grid of `rows`×`cols`, drawing each visible cell from
@@ -246,6 +292,7 @@ pub fn grid<'a, Message, Theme, Renderer>(
         overlays: Vec::new(),
         width: Length::Fill,
         height: Length::Fill,
+        font: crate::typography::fonts().body,
     }
 }
 
@@ -415,6 +462,72 @@ impl<'a, Message, Theme, Renderer> Grid<'a, Message, Theme, Renderer> {
     /// the first column at the left edge through the last touching the right
     /// edge, plus a 2-column trailing overscan so a fast scroll never flashes an
     /// unpainted edge.
+    /// The row containing content-space y (clamped to the last row).
+    fn row_at(&self, content_y: f32) -> usize {
+        ((content_y.max(0.0) / self.metrics.row_height).floor() as usize)
+            .min(self.rows.saturating_sub(1))
+    }
+
+    /// What a press at widget-relative `position` lands on, if anything.
+    fn hit(&self, bounds: Rectangle, position: Point) -> Option<Hit> {
+        if self.rows == 0 || self.cols == 0 {
+            return None;
+        }
+        let body = self.body(bounds);
+        let offset = self.clamped_offset(body);
+        let (x, y) = (position.x, position.y);
+        let in_top = y < self.metrics.header_height;
+        let in_left = x < self.metrics.header_width;
+        let content_x = x - self.metrics.header_width + offset.x;
+        let content_y = y - self.metrics.header_height + offset.y;
+        let col = (content_x < self.content_width()).then(|| self.col_at(content_x.max(0.0)));
+        let row = (content_y < self.rows as f32 * self.metrics.row_height)
+            .then(|| self.row_at(content_y));
+        match (in_top, in_left) {
+            (true, true) => Some(Hit::Corner),
+            (true, false) => col.map(Hit::Column),
+            (false, true) => row.map(Hit::Row),
+            (false, false) => Some(Hit::Cell(row?, col?)),
+        }
+    }
+
+    /// The cell a drag at widget-relative `position` reaches: the one under
+    /// the pointer, or the nearest edge cell when it has left the body.
+    fn drag_cell(&self, bounds: Rectangle, position: Point) -> (usize, usize) {
+        let body = self.body(bounds);
+        let offset = self.clamped_offset(body);
+        let content_x = (position.x - self.metrics.header_width + offset.x).max(0.0);
+        let content_y = position.y - self.metrics.header_height + offset.y;
+        (
+            self.row_at(content_y),
+            self.col_at(content_x).min(self.cols.saturating_sub(1)),
+        )
+    }
+
+    /// The `(row, col, extend)` selects a press on `hit` reports: a cell is
+    /// one select (an extend with shift); a header selects its whole column
+    /// or row (with shift, extends to it); the corner selects everything.
+    fn selects_for(&self, hit: Hit, shift: bool) -> Vec<(usize, usize, bool)> {
+        let (last_row, last_col) = (self.rows - 1, self.cols - 1);
+        match hit {
+            Hit::Cell(row, col) => vec![(row, col, shift)],
+            Hit::Column(col) if shift => vec![(last_row, col, true)],
+            Hit::Column(col) => vec![(0, col, false), (last_row, col, true)],
+            Hit::Row(row) if shift => vec![(row, last_col, true)],
+            Hit::Row(row) => vec![(row, 0, false), (row, last_col, true)],
+            Hit::Corner => vec![(0, 0, false), (last_row, last_col, true)],
+        }
+    }
+
+    /// The extend a drag of `kind` reports as it reaches `cell`.
+    fn drag_select(&self, kind: Drag, (row, col): (usize, usize)) -> (usize, usize) {
+        match kind {
+            Drag::Cells => (row, col),
+            Drag::Columns => (self.rows - 1, col),
+            Drag::Rows => (row, self.cols - 1),
+        }
+    }
+
     fn visible_cols(&self, body: Rectangle, offset: Vector) -> (usize, usize) {
         let first = self.col_at(offset.x);
         let last = self.col_at(offset.x + body.width);
@@ -451,7 +564,7 @@ impl<'a, Message, Theme, Renderer> Grid<'a, Message, Theme, Renderer> {
 impl<Message, Theme, Renderer> Widget<Message, Theme, Renderer>
     for Grid<'_, Message, Theme, Renderer>
 where
-    Renderer: text::Renderer,
+    Renderer: text::Renderer<Font = iced::Font>,
 {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
@@ -628,15 +741,38 @@ where
                         return;
                     }
                 }
-                let Some(position) = cursor.position_in(body) else {
+                let Some(hit) = cursor
+                    .position_in(bounds)
+                    .and_then(|position| self.hit(bounds, position))
+                else {
                     return;
                 };
-                let offset = self.clamped_offset(body);
-                let col = self.col_at(position.x + offset.x);
-                let row = ((position.y + offset.y) / self.metrics.row_height).floor() as usize;
-                if row >= self.rows || col >= self.cols {
-                    return;
-                }
+                let shift = state.modifiers.shift();
+                let (row, col) = match hit {
+                    Hit::Cell(row, col) => (row, col),
+                    // A header or the corner selects whole rows or columns,
+                    // and a drag from a header carries on across them.
+                    _ => {
+                        let Some(on_select) = &self.on_select else {
+                            return;
+                        };
+                        state.last_click = None;
+                        let selects = self.selects_for(hit, shift);
+                        let mut reached = (0, 0);
+                        for (r, c, extend) in selects {
+                            reached = (r, c);
+                            shell.publish(on_select(r, c, extend));
+                        }
+                        state.dragging = match hit {
+                            Hit::Column(_) => Some((Drag::Columns, reached)),
+                            Hit::Row(_) => Some((Drag::Rows, reached)),
+                            _ => None,
+                        };
+                        shell.request_redraw();
+                        shell.capture_event();
+                        return;
+                    }
+                };
                 // A second click on the same cell within the window activates it
                 // (inline edit); otherwise it's a plain select.
                 let now = Instant::now();
@@ -655,7 +791,8 @@ where
                 } else {
                     state.last_click = Some((now, row, col));
                     if let Some(on_select) = &self.on_select {
-                        shell.publish(on_select(row, col, state.modifiers.shift()));
+                        shell.publish(on_select(row, col, shift));
+                        state.dragging = Some((Drag::Cells, (row, col)));
                         shell.request_redraw();
                         shell.capture_event();
                     }
@@ -663,6 +800,25 @@ where
             }
 
             Event::Mouse(mouse::Event::CursorMoved { position }) => {
+                // A selection drag reports each new cell it reaches as an
+                // extend (whole columns or rows for a drag from a header).
+                if let Some((kind, last)) = state.dragging {
+                    let Some(on_select) = &self.on_select else {
+                        return;
+                    };
+                    let relative = Point::new(position.x - bounds.x, position.y - bounds.y);
+                    let (row, col) = self.drag_select(kind, self.drag_cell(bounds, relative));
+                    if (row, col) != last {
+                        // The double-click window is for a second click on
+                        // the cell, not for the end of a drag over it.
+                        state.last_click = None;
+                        state.dragging = Some((kind, (row, col)));
+                        shell.publish(on_select(row, col, true));
+                        shell.request_redraw();
+                    }
+                    shell.capture_event();
+                    return;
+                }
                 let Some(resizing) = state.resizing else {
                     return;
                 };
@@ -676,11 +832,12 @@ where
                 shell.capture_event();
             }
 
-            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
-                if state.resizing.take().is_some() =>
-            {
-                shell.request_redraw();
-                shell.capture_event();
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                let dragged = state.dragging.take().is_some();
+                if state.resizing.take().is_some() || dragged {
+                    shell.request_redraw();
+                    shell.capture_event();
+                }
             }
 
             _ => {}
@@ -742,7 +899,7 @@ where
         let offset = self.clamped_offset(body);
         let palette = self.palette;
         let metrics = self.metrics;
-        let font = renderer.default_font();
+        let font = self.font.unwrap_or_else(|| renderer.default_font());
 
         // Whole-widget background.
         fill(renderer, bounds, palette.bg);
@@ -770,14 +927,18 @@ where
                         cell.background.unwrap_or(palette.bg),
                         palette.hairline,
                     );
-                    draw_text(
-                        renderer,
-                        &cell.text,
-                        rect,
-                        cell.align,
-                        cell.text_color.unwrap_or(palette.ink),
-                        font,
-                    );
+                    let color = cell.text_color.unwrap_or(palette.ink);
+                    match &cell.detail {
+                        Some(detail) if !detail.is_empty() => draw_with_detail(
+                            renderer,
+                            (&cell.text, color),
+                            (detail, cell.detail_color.unwrap_or(palette.muted)),
+                            rect,
+                            cell.align,
+                            font,
+                        ),
+                        _ => draw_text(renderer, &cell.text, rect, cell.align, color, font),
+                    }
                 }
             }
 
@@ -923,7 +1084,7 @@ impl<'a, Message, Theme, Renderer> From<Grid<'a, Message, Theme, Renderer>>
 where
     Message: 'a,
     Theme: 'a,
-    Renderer: text::Renderer + 'a,
+    Renderer: text::Renderer<Font = iced::Font> + 'a,
 {
     fn from(grid: Grid<'a, Message, Theme, Renderer>) -> Self {
         Element::new(grid)
@@ -1035,6 +1196,74 @@ fn draw_text<Renderer: text::Renderer>(
         color,
         rect,
     );
+}
+
+/// How wide `content` is at `size`, on one line.
+fn text_width<Renderer: text::Renderer>(content: &str, size: f32, font: Renderer::Font) -> f32 {
+    use iced::advanced::text::Paragraph as _;
+    if content.is_empty() {
+        return 0.0;
+    }
+    Renderer::Paragraph::with_text(Text {
+        content,
+        bounds: Size::INFINITE,
+        size: Pixels(size),
+        line_height: text::LineHeight::default(),
+        font,
+        align_x: text::Alignment::Left,
+        align_y: alignment::Vertical::Top,
+        shaping: text::Shaping::Basic,
+        wrapping: text::Wrapping::None,
+    })
+    .min_width()
+}
+
+/// A cell's text and then its detail, the pair placed together by the cell's
+/// alignment and clipped to the cell.
+fn draw_with_detail<Renderer: text::Renderer>(
+    renderer: &mut Renderer,
+    (content, color): (&str, Color),
+    (detail, detail_color): (&str, Color),
+    rect: Rectangle,
+    align: CellAlign,
+    font: Renderer::Font,
+) {
+    let main = text_width::<Renderer>(content, TEXT_SIZE, font);
+    let gap = if content.is_empty() { 0.0 } else { DETAIL_GAP };
+    let total = main + gap + text_width::<Renderer>(detail, DETAIL_SIZE, font);
+    let x = match align {
+        CellAlign::Left => rect.x + CELL_PAD,
+        CellAlign::Center => rect.x + (rect.width - total) / 2.0,
+        CellAlign::Right => rect.x + rect.width - CELL_PAD - total,
+    }
+    .max(rect.x + CELL_PAD);
+    let clip = Rectangle {
+        x: rect.x + CELL_PAD,
+        width: (rect.width - 2.0 * CELL_PAD).max(0.0),
+        ..rect
+    };
+    let run = |renderer: &mut Renderer, content: &str, x: f32, size: f32, color: Color| {
+        renderer.fill_text(
+            Text {
+                content: content.to_string(),
+                bounds: Size::new(f32::INFINITY, rect.height),
+                size: Pixels(size),
+                line_height: text::LineHeight::default(),
+                font,
+                align_x: text::Alignment::Left,
+                align_y: alignment::Vertical::Center,
+                shaping: text::Shaping::Basic,
+                wrapping: text::Wrapping::None,
+            },
+            Point::new(x, rect.y + rect.height / 2.0),
+            color,
+            clip,
+        );
+    };
+    if !content.is_empty() {
+        run(renderer, content, x, TEXT_SIZE, color);
+    }
+    run(renderer, detail, x + main + gap, DETAIL_SIZE, detail_color);
 }
 
 #[cfg(test)]

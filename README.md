@@ -223,6 +223,10 @@ cargo run -p rime-demo
   with `.width()` / `.placeholder()` / `.text_size()`
 - `slider` — labelled value slider with a readout
 - `color_field` — swatch + hex readout + R/G/B/A sliders
+- `date_field` / `calendar` — a date text field with a button that opens a
+  month calendar (Sunday first) under it; stateless (the host owns the
+  text, whether it is open and the month shown); `Ymd` carries the day and
+  its calendar arithmetic, so rime takes no date library
 - `autocomplete_field` — text input with a suggestion popup; `suggestion_list`
   is the popup alone, for hosts that need it floated above the input instead
   of below
@@ -280,7 +284,10 @@ cargo run -p rime-demo
 - `shortcut_row` — chord + description reference row
 - `line_chart`
 - `grid` — virtualized spreadsheet grid: frozen row/column headers,
-  anchor+extent selection rectangles, a `fn(row, col) -> GridCell` factory,
+  anchor+extent selection rectangles (click, shift-click, drag, or a row
+  header, column header or the corner for a whole row, column or sheet),
+  a `fn(row, col) -> GridCell` factory (with an optional muted `detail`
+  after a cell's text),
   per-cell `Element` overlays for in-place editors/controls, double-click
   activation, and per-column widths with resize-drag
 - `table` — virtualized data table: header row + zebra-striped scrolling body,

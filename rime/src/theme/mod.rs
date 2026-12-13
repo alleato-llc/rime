@@ -17,10 +17,12 @@ use std::path::Path;
 
 use iced::{Color, Theme};
 
+mod appearance;
 mod palettes;
 mod registry;
 mod style;
 
+pub use appearance::{Accent, Appearance};
 pub use palettes::{
     builtin_themes, DRACULA, GITHUB, GRUVBOX_DARK, MACOS_DARK, MACOS_LIGHT, NEON_NIGHTS, NORD,
     PHOSPHOR, SOLARIZED_DARK, SOLARIZED_LIGHT,
@@ -101,6 +103,51 @@ impl Palette {
     pub fn fill(&self, weight: f32) -> Color {
         let base = if self.is_dark() { 0.12 } else { 0.07 };
         mix(self.surface, self.ink, base * weight)
+    }
+
+    /// How see-through the window is over its material
+    /// ([`native::apply_material`](crate::native)), 0 (solid) to 1, when
+    /// the user has not chosen: 28% dark, 60% light. A dark material over a
+    /// light desktop comes out lighter than the panes on it past about 30%,
+    /// which reads backwards, so dark starts below that.
+    pub fn default_translucency(&self) -> f32 {
+        if self.is_dark() {
+            0.28
+        } else {
+            0.6
+        }
+    }
+
+    /// The translucency to use: `chosen`, a percentage a settings screen
+    /// saved, or [`default_translucency`](Self::default_translucency) when
+    /// there is none. 0 to 1.
+    pub fn translucency(&self, chosen: Option<u8>) -> f32 {
+        chosen.map_or(self.default_translucency(), |percent| {
+            f32::from(percent.min(100)) / 100.0
+        })
+    }
+
+    /// What a host paints over the window's material in place of `bg`:
+    /// `bg`, as see-through as `translucency` (0 to 1) says. At 0 it is
+    /// `bg`, a solid window; the material alone takes its tone from what
+    /// lies behind the window, and the tint keeps it in the palette's.
+    pub fn window_tint(&self, translucency: f32) -> Color {
+        Color {
+            a: 1.0 - translucency.clamp(0.0, 1.0),
+            ..self.bg
+        }
+    }
+
+    /// A pane that lets the material show through, as macOS's sidebars do:
+    /// `surface`, less see-through than the window at the same
+    /// `translucency`, so a pane still reads as one. For the panes beside
+    /// the content, not the content itself (a list read at length stays on
+    /// `surface`).
+    pub fn translucent_surface(&self, translucency: f32) -> Color {
+        Color {
+            a: 1.0 - 0.67 * translucency.clamp(0.0, 1.0),
+            ..self.surface
+        }
     }
 
     /// Like [`iced_theme`](Self::iced_theme), but for a host whose built-in
