@@ -508,6 +508,22 @@ footer.site .wrap {
   color: var(--accent);
 }
 
+.versus h4 span {
+  margin-left: 0.4rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.versus figure.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.versus p {
+  margin: 0 0 0.6rem;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
 .versus pre {
   margin: 0;
   overflow-x: auto;
@@ -667,9 +683,62 @@ footer.site .wrap {
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 0.9rem;
-  font: 0.84rem/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  align-items: center;
+  gap: 0.4rem;
+  font: 0.8rem/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
+
+.names button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.12rem 0.5rem;
+  cursor: pointer;
+}
+
+.names button:hover {
+  border-color: var(--accent);
+}
+
+.names button[aria-expanded="true"] {
+  color: var(--bg);
+  background: var(--text);
+  border-color: transparent;
+}
+
+.slide .names-hint {
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* The code of the name picked, under the pictures. */
+.code-panel-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 1rem 0 0.5rem;
+}
+
+.code-panel-bar button {
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--accent);
+  background: none;
+  border: none;
+  padding: 0.2rem 0;
+  cursor: pointer;
+}
+
+/* The longest plain halves scroll in place, so a click never throws the rest
+   of the page far down. */
+.code-panel pre {
+  max-height: 24rem;
+  overflow: auto;
+}
+
 
 @media (max-width: 700px) {
   .slide,
@@ -679,7 +748,12 @@ footer.site .wrap {
 
   .versus figure > div + div {
     border-left: none;
-    border-top: 1px solid var(--border);
+  }
+
+  /* One above the other, the short half goes first: it is what was asked. */
+  .code-panel .versus figure > div + div {
+    order: -1;
+    border-bottom: 1px solid var(--border);
   }
 
   /* Slides of different heights: line them up by their pictures. */

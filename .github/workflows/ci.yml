@@ -52,7 +52,7 @@ jobs:
         run: cargo build --workspace
 
   # The landing page builds on its own: no Rust. It reads the code it prints
-  # from demo/examples, so a renamed file or a lost marker fails here.
+  # from demo/examples and demo/tests/side_by_side, so a renamed file or a lost marker fails here.
   web:
     name: web build
     runs-on: ubuntu-latest

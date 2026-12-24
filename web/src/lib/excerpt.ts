@@ -15,3 +15,17 @@ export function excerpt(source: string, name?: string): string {
   );
   return lines.map((l) => l.slice(margin)).join("\n");
 }
+
+/** Every named excerpt in a source file, by name. */
+export function excerpts(source: string): Record<string, string> {
+  const names = [...source.matchAll(/^ *\/\/ \[page:(.+)\]$/gm)].map((m) => m[1]);
+  return Object.fromEntries(names.map((name) => [name, excerpt(source, name)]));
+}
+
+/** Lines of code in a Rust file: not blank ones, comments or tests. */
+export function codeLines(source: string): number {
+  return source
+    .split(/^#\[cfg\(test\)\]/m)[0]
+    .split("\n")
+    .filter((l) => l.trim() && !l.trim().startsWith("//")).length;
+}
