@@ -70,9 +70,11 @@ text helpers (`grouped`, `hex_dump`).
   to its outline's `xMin`, or it renders off-centre.
 
 `web/` is the landing page (Astro; it has its own [`web/CLAUDE.md`](./web/CLAUDE.md)).
-Its pictures are drawn by `demo/examples/site_shots.rs`, and the code it prints
-is read out of that file and `demo/examples/quickstart.rs`: after changing how a
-component on them looks, run `scripts/site-shots.sh` and commit the PNGs.
+Its pictures and its recording of the spreadsheet are drawn by
+`demo/examples/site_shots/`, and the code it prints is read out of those files
+and `demo/examples/quickstart.rs`: after changing how a component looks, run
+`scripts/site-shots.sh` and commit what it writes. The page shows every
+component, so a new one also needs a place in `screens.rs` and on the page.
 
 `iced` is re-exported at the crate root (`rime::iced`) so dependents share one
 version.

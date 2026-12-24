@@ -40,6 +40,8 @@
 
 html {
   scroll-behavior: smooth;
+  /* A link to a section stops below the sticky header. */
+  scroll-padding-top: 3.25rem;
   overflow-x: clip;
 }
 
@@ -389,7 +391,8 @@ pre.snippet {
   background: var(--surface);
 }
 
-.shot-frame img {
+.shot-frame img,
+.shot-frame video {
   display: block;
   width: 100%;
   height: 100%;
@@ -436,6 +439,11 @@ footer.site .wrap {
 /* ---------- responsive ---------- */
 
 @media (max-width: 600px) {
+  /* The header has three rows here. */
+  html {
+    scroll-padding-top: 7.2rem;
+  }
+
   header.site .wrap {
     flex-wrap: wrap;
     height: auto;
@@ -541,32 +549,116 @@ footer.site .wrap {
   margin-top: 1.2rem;
 }
 
-/* ---------- the component groups: a picture beside its names ---------- */
+/* ---------- slides: pictures in a track that scrolls and snaps ---------- */
 
-.group {
+.group + .group {
+  margin-top: 2.8rem;
+}
+
+.group h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1.15rem;
+}
+
+.group > p {
+  margin: 0 0 1rem;
+  color: var(--muted);
+}
+
+.slides-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1.1rem;
+}
+
+.slides-arrows {
+  display: flex;
+  gap: 0.4rem;
+  flex: none;
+}
+
+.slides-arrows button {
+  font: inherit;
+  line-height: 1;
+  min-width: 2.1rem;
+  height: 2.1rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.slides-arrows button.wide {
+  font-size: 0.88rem;
+  min-width: 4.6rem;
+}
+
+.slides-arrows button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.slides-arrows button:disabled {
+  color: var(--faint);
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The padding leaves room for the pictures' shadow, which the track's own
+   scrolling would cut off; the margin takes it back. */
+.slides-track {
+  display: flex;
+  gap: 3rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding-bottom: 1.6rem;
+  margin-bottom: -1.2rem;
+}
+
+.slides-track::-webkit-scrollbar {
+  display: none;
+}
+
+.slides-track:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.slide {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  margin: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 3fr 2fr;
   gap: 1.8rem;
   align-items: center;
 }
 
-.group + .group {
-  margin-top: 2.4rem;
-}
-
-.group .shot-frame {
+.slide .shot-frame {
   margin: 0;
+  width: 100%;
   aspect-ratio: 960 / 840;
+  box-shadow: 0 6px 18px var(--shadow);
 }
 
-.group h3 {
+.slide h4 {
   margin: 0 0 0.35rem;
-  font-size: 1.1rem;
+  font-size: 1.02rem;
 }
 
-.group p {
+.slide p {
   margin: 0 0 0.8rem;
   color: var(--muted);
+}
+
+.sheet-demo .shot-frame {
+  width: 100%;
+  margin-top: 0;
 }
 
 .names {
@@ -580,7 +672,7 @@ footer.site .wrap {
 }
 
 @media (max-width: 700px) {
-  .group,
+  .slide,
   .versus figure {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -588,5 +680,12 @@ footer.site .wrap {
   .versus figure > div + div {
     border-left: none;
     border-top: 1px solid var(--border);
+  }
+
+  /* Slides of different heights: line them up by their pictures. */
+  .slide {
+    align-items: start;
+    align-content: start;
+    gap: 1rem;
   }
 }

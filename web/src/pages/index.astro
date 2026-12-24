@@ -1,16 +1,23 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import PalettePicker from "../components/PalettePicker.tsx";
+import SheetDemo from "../components/SheetDemo.tsx";
+import Slides from "../components/Slides.tsx";
+import sheetParts from "../data/sheet.json";
 import { excerpt } from "../lib/excerpt";
-import shotsSource from "../../../demo/examples/site_shots.rs?raw";
+import shotsSource from "../../../demo/examples/site_shots/main.rs?raw";
+import screensSource from "../../../demo/examples/site_shots/screens.rs?raw";
+import sheetSource from "../../../demo/examples/site_shots/sheet.rs?raw";
 import quickstartSource from "../../../demo/examples/quickstart.rs?raw";
 
 // The single source for the repository URL.
 const REPO = "https://github.com/alleato-llc/rime";
 
-// Both are read out of files the repo compiles, so the page cannot print code
+// These are read out of files the repo compiles, so the page cannot print code
 // that has stopped working.
-const dashboard = excerpt(shotsSource);
+const dashboard = excerpt(screensSource, "dashboard");
+const fonts = excerpt(shotsSource, "fonts");
+const sheetView = excerpt(sheetSource, "sheet");
 const quickstart = excerpt(quickstartSource);
 
 const cargo = `[dependencies]
@@ -64,46 +71,260 @@ const palettes = [
   "macOS Dark",
 ];
 
-const groups = [
+// One screen in each pair of fonts.
+const type = [
   {
-    shot: "controls",
-    title: "Controls and forms",
-    body: "Buttons, fields, switches and dropdowns that line up with each other, and form rows that lay them out as a settings window does.",
-    names: ["button", "text_field", "secure_input", "select", "segmented", "toggle", "slider", "stepper", "date_field", "color_field", "path_field", "autocomplete_field", "form_group"],
-    alt: "a settings form with a text field, a dropdown and a switch, above a segmented control, a slider, a stepper and three buttons",
+    shot: "type-default",
+    name: "Nothing set",
+    body: "Without a choice of fonts, text is drawn in iced's default. The sizes are the kit's either way.",
+    names: ["header_row", "section", "typography::text", "typography::heading"],
+    alt: "a journal page in iced's default sans-serif: a title, a paragraph, three readouts, a field and two buttons",
   },
   {
-    shot: "records",
-    title: "Data",
-    body: "A table and a spreadsheet grid that draw only the rows in view, so thousands of them cost no more than a screenful. Charts, meters and readouts for the rest.",
-    names: ["table", "grid", "line_chart", "sparkline", "stat", "meter", "pill", "hex_view", "bit_grid"],
-    alt: "a table of files with one row selected, above a storage meter",
+    shot: "type-serif",
+    name: "Charter and Avenir Next",
+    body: "A serif for titles and a light sans for the rest. The window's title, the page's and the section's change together.",
+    names: ["Fonts.heading", "Fonts.body"],
+    alt: "the same journal page with bold serif titles over a light sans-serif",
   },
   {
-    shot: "signals",
-    title: "Signals and media",
-    body: "Levels, spectra and waveforms drawn on the GPU, with image views, a filmstrip and a transport to go with them.",
-    names: ["spectrogram", "waveform", "bars", "level_meters", "image_view", "filmstrip", "transport", "player"],
-    alt: "a spectrogram, a waveform, a bar spectrum and two level meters",
+    shot: "type-mono",
+    name: "Futura and Menlo",
+    body: "Or a geometric bold over a monospace. Buttons, fields and readouts follow without being told.",
+    names: ["Fonts.heading", "Fonts.body"],
+    alt: "the same journal page with heavy geometric titles over a monospaced font",
   },
 ];
 
-const chrome = [
+// What each part of the recording shows, by the names sheet.rs gives them.
+const sheetBodies: Record<string, string> = {
+  Select: "Drag across cells to select a block. The app adds it up for the status bar.",
+  Edit: "Double-click a cell to edit it in place. The order's total follows.",
+  Resize: "Drag a column's edge to resize it.",
+  "Whole column": "Click a header to take the whole column: 9,999 totals, added up.",
+  Scroll: "Scroll through ten thousand rows. Only the ones in view are drawn.",
+};
+const chapters = sheetParts.map((part) => {
+  const body = sheetBodies[part.name];
+  if (!body) throw new Error(`nothing written about the part "${part.name}"`);
+  return { ...part, body };
+});
+
+const groups = [
   {
-    name: "Window chrome",
-    body: "title_bar, menu_bar, tabs you can drag to reorder, status_bar, settings with its left rail, and split panes.",
+    title: "Controls and forms",
+    body: "Buttons, fields and pickers that line up with each other.",
+    slides: [
+      {
+        shot: "controls",
+        name: "Forms",
+        body: "Rows of labels and controls, grouped as a settings window lays them out, and the controls that go in them.",
+        names: ["form_group", "form_row", "form_switch", "select", "segmented", "slider", "stepper"],
+        alt: "an export form with a text field, a dropdown and a switch, above a segmented control, a slider, a stepper and three buttons",
+      },
+      {
+        shot: "buttons",
+        name: "Buttons",
+        body: "A button for each weight, from the one thing to do to the one you barely notice, plus icons and tooltips.",
+        names: ["button::primary", "secondary", "bordered", "danger", "ghost", "ghost_compact", "icon", "tooltip"],
+        alt: "six styles of button, a row of icon buttons, a segmented control, and a button with its tooltip showing",
+      },
+      {
+        shot: "fields",
+        name: "Text entry",
+        body: "Plain text, paths with a Browse button, and completions under the field. The password field keeps its text out of your app's messages.",
+        names: ["labeled", "text_field", "path_field", "secure_input", "autocomplete_field", "suggestion_list"],
+        alt: "a title field, a path field with a Browse button, a masked password, and a formula field with three suggestions open under it",
+      },
+      {
+        shot: "pickers",
+        name: "Dates",
+        body: "Type a date or pick it. Today is ringed and the chosen day is filled.",
+        names: ["date_field", "calendar", "toggle"],
+        alt: "a date field with the calendar for March 2026 open under it, and a switch",
+      },
+      {
+        shot: "colors",
+        name: "Colors",
+        body: "A swatch, its hex value, and a slider for each channel, one color to a row.",
+        names: ["color_field", "toggle"],
+        alt: "five named colors, each with a swatch, a hex value and four small sliders",
+      },
+    ],
   },
   {
-    name: "Overlays",
-    body: "modal, dialog, popover, child_window, tooltip, and context_menu with submenus that fly out.",
+    title: "Data",
+    body: "Lists, figures and raw bytes, beside the spreadsheet above.",
+    slides: [
+      {
+        shot: "records",
+        name: "Tables",
+        body: "Draws only the rows in view. Columns can be resized and rows dragged into a new order.",
+        names: ["table", "section", "meter"],
+        alt: "a table of files with one row selected, above a storage meter",
+      },
+      {
+        shot: "figures",
+        name: "Figures",
+        body: "Readouts, charts, trend lines and badges. You pass the numbers and pick the color.",
+        names: ["stat", "line_chart", "sparkline", "pill", "meter"],
+        alt: "three large readouts, a line chart, two trend lines, three badges and a disk meter",
+      },
+      {
+        shot: "bytes",
+        name: "Bytes and bits",
+        body: "For tools that look inside files: a hex dump, and a value's bits by field, each one a switch.",
+        names: ["hex_view", "bit_grid"],
+        alt: "a hex dump of a file's first bytes, and twelve bits colored by the field they belong to",
+      },
+    ],
   },
+  {
+    title: "Signals and media",
+    body: "Sound and pictures, for players and editors.",
+    slides: [
+      {
+        shot: "signals",
+        name: "Signals",
+        body: "A scrolling spectrogram, a waveform, a spectrum and level meters, drawn on the GPU.",
+        names: ["spectrogram", "waveform", "bars", "level_meters"],
+        alt: "a spectrogram, a waveform, a bar spectrum and two level meters",
+      },
+      {
+        shot: "playing",
+        name: "Playback",
+        body: "A transport under anything that plays: step, seek, volume and the time. Its parts also come separately.",
+        names: ["player", "transport", "transport_buttons", "seek_bar", "volume_control"],
+        alt: "a picture of the sun over hills, above playback buttons, a seek bar and a volume slider",
+      },
+      {
+        shot: "images",
+        name: "Images",
+        body: "Decoded pixels, smooth or pixelated, with a chequer behind what is transparent, and a strip of frames to pick from.",
+        names: ["image_view", "image_view_fitted", "checkerboard", "filmstrip"],
+        alt: "a strip of frames with two selected, and one small image scaled up smoothly and in hard pixels over a chequerboard",
+      },
+    ],
+  },
+  {
+    title: "Windows and layout",
+    body: "What goes around the content.",
+    slides: [
+      {
+        shot: "workspace",
+        name: "A whole window",
+        body: "Title bar, menus, tabs that drag to reorder, a sidebar with a divider you can move, sections that fold, and a status bar.",
+        names: ["title_bar", "menu_bar", "tabs", "split", "disclosure", "trimmed", "rename_bar", "status_bar", "window_shell"],
+        alt: "a notes app with a menu bar, three tabs, a sidebar of folding sections, a page of text, a rename bar and a status bar",
+      },
+      {
+        shot: "arranging",
+        name: "Boards",
+        body: "Panels on a grid that the person using your app can rearrange: move one, stretch it over more cells, or drag the lines between.",
+        names: ["board"],
+        alt: "four panels on a board being edited, each outlined with handles at its corners",
+      },
+      {
+        shot: "preferences",
+        name: "Settings",
+        body: "Sections down the side and the chosen one beside them. This one lists shortcuts.",
+        names: ["settings", "shortcut_row"],
+        alt: "a settings panel over an app, with three sections on the left and keyboard shortcuts on the right",
+      },
+      {
+        shot: "child",
+        name: "Child windows",
+        body: "A window of your app over your app, with its own title bar and a place for a toolbar.",
+        names: ["child_window", "form_group"],
+        alt: "an export window over a dimmed list of files, with a two-way switch in its toolbar and three settings",
+      },
+    ],
+  },
+  {
+    title: "Overlays and messages",
+    body: "What appears on top, and what your app says.",
+    slides: [
+      {
+        shot: "asking",
+        name: "Dialogs",
+        body: "A question and its answers over a dimmed screen. A modal is the same with any content you like.",
+        names: ["dialog", "modal"],
+        alt: "a dialog asking whether to delete a file, with Cancel and Delete buttons",
+      },
+      {
+        shot: "menu",
+        name: "Menus",
+        body: "A right-click menu with shortcuts, disabled items and submenus that fly out.",
+        names: ["context_menu"],
+        alt: "a context menu over a list of files, with a submenu of formats open beside it",
+      },
+      {
+        shot: "floating",
+        name: "Popovers",
+        body: "A card that floats over the screen, to be moved and resized.",
+        names: ["popover", "card"],
+        alt: "a small card of sync progress floating over a list of files",
+      },
+      {
+        shot: "messages",
+        name: "Notices",
+        body: "One line to say something happened, or several in the tone of what did.",
+        names: ["banner", "notice"],
+        alt: "a banner and four notices: information, success, a warning and an error",
+      },
+      {
+        shot: "empty",
+        name: "Empty states",
+        body: "What a window shows before it has anything to show.",
+        names: ["empty_state"],
+        alt: "an empty window saying No photos yet, with an Open button and a hint about dropping files",
+      },
+    ],
+  },
+  {
+    title: "Color, icons and plain iced",
+    body: "The parts the components are made from are yours to use as well.",
+    slides: [
+      {
+        shot: "palette",
+        name: "Nine colors",
+        body: "A palette is these nine values. The kit makes its other shades from them, and so can your own widgets.",
+        names: ["Palette", "tokens", "raised", "fill", "mix", "on_fill"],
+        alt: "nine named color swatches with their hex values, and four shades made from them",
+      },
+      {
+        shot: "accents",
+        name: "Accents",
+        body: "For an app that should look at home on macOS: its light and dark palettes, following the system, with a choice of eight accents.",
+        names: ["Appearance", "Accent"],
+        alt: "a button, a badge, a meter and a switch, repeated in eight accent colors",
+      },
+      {
+        shot: "icons",
+        name: "Icons",
+        body: "Twenty Lucide icons in a small embedded font, so they show on a machine that has no font for them.",
+        names: ["icons::icon", "icons::glyph", "icons::FONT_BYTES"],
+        alt: "twenty line icons with their names",
+      },
+      {
+        shot: "plain",
+        name: "Plain iced",
+        body: "When you need one of iced's own widgets, these style functions give it the kit's corners.",
+        names: ["rounded", "input_style", "pick_style", "editor_style"],
+        alt: "iced's own text editor, pick list, button and text input with the kit's rounded corners",
+      },
+    ],
+  },
+];
+
+const beyond = [
   {
     name: "Native on macOS",
     body: "The native feature puts the window's frosted material behind your content and keeps the system's own buttons. It does nothing on other platforms.",
   },
   {
     name: "Tests without a window",
-    body: "The testing feature renders a view headless, compares it with a committed picture, and clicks and types the way a person does.",
+    body: "The testing feature renders a view headless, compares it with a committed picture, and clicks and types the way a person does. It drew every picture here.",
   },
 ];
 
@@ -205,36 +426,61 @@ const users = [
     </div>
   </section>
 
+  <section id="type">
+    <div class="wrap">
+      <h2>Fonts work the same way</h2>
+      <p class="sub">
+        Open two fonts at the top of <code>view()</code>, one for titles and
+        one for the rest, and every component below is set in them. Change them
+        in a settings screen and the next frame has the new ones.
+      </p>
+      <Slides client:visible label="One screen in three pairs of fonts" slides={type} />
+      <p class="fine" style="margin-bottom: 1rem;">
+        This is the second pair. It is opened with
+        <code>typography::enter(serif())</code>, beside the palette.
+      </p>
+      <pre class="snippet mono"><code>{fonts}</code></pre>
+    </div>
+  </section>
+
+  <section id="sheet">
+    <div class="wrap">
+      <h2>A spreadsheet, at work</h2>
+      <p class="sub">
+        The largest component is a grid for spreadsheets. This is a small app
+        built on it: ten thousand rows of made-up orders.
+      </p>
+      <SheetDemo client:visible chapters={chapters} />
+      <p class="fine" style="margin-bottom: 1rem;">
+        Recorded without a window, by sending real clicks, drags and keys to
+        the grid. The grid draws cells and reports what was done to them. The
+        numbers, the sums and the edits belong to the app, and this is how it
+        shows them:
+      </p>
+      <pre class="snippet mono"><code>{sheetView}</code></pre>
+    </div>
+  </section>
+
   <section id="components">
     <div class="wrap">
       <h2>What is in the kit</h2>
       <p class="sub">
-        From a button to a spreadsheet grid. This is most of it; the
+        Everything else, from a button to a whole window. The
         {" "}<a href={`${REPO}/tree/main/rime/src/widgets`}>source</a> has one file for each,
         opening with what it is for.
       </p>
       {
         groups.map((g) => (
           <div class="group">
-            <div class="shot-frame">
-              <img class="shot-light" src={`/screenshots/${g.shot}-light.png`} width="960" height="840" loading="lazy" alt={`In the macOS Light palette: ${g.alt}.`} />
-              <img class="shot-dark" src={`/screenshots/${g.shot}-dark.png`} width="960" height="840" loading="lazy" alt={`In the macOS Dark palette: ${g.alt}.`} />
-            </div>
-            <div>
-              <h3>{g.title}</h3>
-              <p>{g.body}</p>
-              <ul class="names">
-                {g.names.map((n) => (
-                  <li>{n}</li>
-                ))}
-              </ul>
-            </div>
+            <h3>{g.title}</h3>
+            <p>{g.body}</p>
+            <Slides client:visible label={g.title} slides={g.slides} />
           </div>
         ))
       }
-      <div class="grid pairs" style="margin-top: 2.4rem;">
+      <div class="grid pairs" style="margin-top: 2.8rem;">
         {
-          chrome.map((c) => (
+          beyond.map((c) => (
             <div class="card">
               <h3>{c.name}</h3>
               <p>{c.body}</p>

@@ -16,15 +16,22 @@ theme toggle, stylesheet structure and class names).
 - `src/layouts/Layout.astro` is the shell. An inline script resolves the theme
   before first paint: a stored choice (`localStorage["rime-theme"]`) wins,
   otherwise it follows the system.
-- `src/components/` holds the two islands: the theme toggle and the palette
-  picker.
-- `src/lib/excerpt.ts` cuts the part between `// [page]` markers out of
-  `../demo/examples/{site_shots,quickstart}.rs`. **The code the page prints is
-  code the repo compiles**; change it there, not here.
+- `src/components/` holds the islands: the theme toggle, the palette picker,
+  the slides (`Slides.tsx`: a track that scrolls and snaps, and never moves on
+  its own) and the spreadsheet's recording (`SheetDemo.tsx`: plays while on
+  screen, not at all for a visitor who asks for less motion, and can be
+  paused).
+- `src/lib/excerpt.ts` cuts the part between `// [page:name]` markers out of
+  `../demo/examples/site_shots/*.rs` and `quickstart.rs`. **The code the page
+  prints is code the repo compiles**; change it there, not here.
 - `src/styles/global.css` is the design system. The colors are **dorado's,
   value for value**, so the sites read as one family: change them together.
-- `public/screenshots/` is written by `../scripts/site-shots.sh`
-  (`../demo/examples/site_shots.rs`), never by hand. The script also renders
+- `public/screenshots/`, `public/video/` and `src/data/sheet.json` (where the
+  recording's parts start) are written by `../scripts/site-shots.sh`
+  (`../demo/examples/site_shots/`), never by hand. A slide is a function in
+  `screens.rs`, a line in `main.rs` and an entry in `index.astro`; a part of
+  the recording is a `chapter` in `sheet.rs` and a sentence in `index.astro`,
+  and the build fails without the sentence. The script also renders
   `public/apple-touch-icon.png` from `public/favicon.svg`; keep that SVG plain
   enough for resvg (no CSS, no scripts).
 - The palette list in `index.astro` follows `theme::builtin_themes()`. Adding
@@ -36,6 +43,7 @@ theme toggle, stylesheet structure and class names).
 - No em dashes.
 - Persuasive but truthful. No invented numbers, and nothing the kit does not
   do. The figures inside the pictures are sample data.
+- The components section shows every component; keep it that way.
 - "Used by" lists public repositories only.
 - Keep the stack to Astro, Preact and TypeScript; ask before adding to it.
 
