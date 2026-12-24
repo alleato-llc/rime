@@ -1,0 +1,333 @@
+---
+import Layout from "../layouts/Layout.astro";
+import PalettePicker from "../components/PalettePicker.tsx";
+import { excerpt } from "../lib/excerpt";
+import shotsSource from "../../../demo/examples/site_shots.rs?raw";
+import quickstartSource from "../../../demo/examples/quickstart.rs?raw";
+
+// The single source for the repository URL.
+const REPO = "https://github.com/alleato-llc/rime";
+
+// Both are read out of files the repo compiles, so the page cannot print code
+// that has stopped working.
+const dashboard = excerpt(shotsSource);
+const quickstart = excerpt(quickstartSource);
+
+const cargo = `[dependencies]
+rime = { git = "https://github.com/alleato-llc/rime.git", branch = "main" }`;
+
+// The same thing twice. The raw halves are the README's.
+const versus = [
+  {
+    raw: `button(text("Run").size(13))
+    .on_press(Message::Run)
+    .padding([7, 16])
+    .style(rounded(button::primary))`,
+    rime: `button::primary("Run", Message::Run)`,
+  },
+  {
+    raw: `container(content)
+    .padding(16)
+    .style(|_| container::Style {
+        background: Some(surface.into()),
+        border: Border {
+            color: hairline,
+            width: 1.0,
+            radius: 12.0.into(),
+        },
+        shadow: Shadow { /* offset, blur, alpha */ },
+        ..Default::default()
+    })`,
+    rime: `card(content)`,
+  },
+  {
+    raw: `column![
+    text(value).size(22).color(ink),
+    text(label).size(12).color(muted),
+]
+.spacing(2)`,
+    rime: `stat("p50", "12 ms".to_string())`,
+  },
+];
+
+// In the order of theme::builtin_themes().
+const palettes = [
+  "Dracula",
+  "Nord",
+  "Gruvbox Dark",
+  "Solarized Dark",
+  "Solarized Light",
+  "GitHub Light",
+  "Neon Nights",
+  "Phosphor",
+  "macOS Light",
+  "macOS Dark",
+];
+
+const groups = [
+  {
+    shot: "controls",
+    title: "Controls and forms",
+    body: "Buttons, fields, switches and dropdowns that line up with each other, and form rows that lay them out as a settings window does.",
+    names: ["button", "text_field", "secure_input", "select", "segmented", "toggle", "slider", "stepper", "date_field", "color_field", "path_field", "autocomplete_field", "form_group"],
+    alt: "a settings form with a text field, a dropdown and a switch, above a segmented control, a slider, a stepper and three buttons",
+  },
+  {
+    shot: "records",
+    title: "Data",
+    body: "A table and a spreadsheet grid that draw only the rows in view, so thousands of them cost no more than a screenful. Charts, meters and readouts for the rest.",
+    names: ["table", "grid", "line_chart", "sparkline", "stat", "meter", "pill", "hex_view", "bit_grid"],
+    alt: "a table of files with one row selected, above a storage meter",
+  },
+  {
+    shot: "signals",
+    title: "Signals and media",
+    body: "Levels, spectra and waveforms drawn on the GPU, with image views, a filmstrip and a transport to go with them.",
+    names: ["spectrogram", "waveform", "bars", "level_meters", "image_view", "filmstrip", "transport", "player"],
+    alt: "a spectrogram, a waveform, a bar spectrum and two level meters",
+  },
+];
+
+const chrome = [
+  {
+    name: "Window chrome",
+    body: "title_bar, menu_bar, tabs you can drag to reorder, status_bar, settings with its left rail, and split panes.",
+  },
+  {
+    name: "Overlays",
+    body: "modal, dialog, popover, child_window, tooltip, and context_menu with submenus that fly out.",
+  },
+  {
+    name: "Native on macOS",
+    body: "The native feature puts the window's frosted material behind your content and keeps the system's own buttons. It does nothing on other platforms.",
+  },
+  {
+    name: "Tests without a window",
+    body: "The testing feature renders a view headless, compares it with a committed picture, and clicks and types the way a person does.",
+  },
+];
+
+const users = [
+  { name: "tty", body: "A GPU-accelerated terminal." },
+  { name: "soroban", body: "An exact calculator with a mini-spreadsheet attached." },
+  { name: "katydid", body: "Hides notes in images, and reads them back." },
+  { name: "dorado", body: "Threefish encryption and Skein hashing, from scratch." },
+];
+---
+
+<Layout
+  title="rime: a component kit for iced"
+  description="A small, consistent component kit on top of iced, the Rust GUI library. Buttons, forms, tables, charts and window chrome that take their colors from one palette, so your screens never restyle a widget."
+>
+  <section class="hero">
+    <div class="wrap">
+      <span class="eyebrow">Component kit · iced 0.14 · Rust</span>
+      <h1>rime</h1>
+      <p class="tagline">Stop styling every button.</p>
+      <p class="lead">
+        rime is a component kit on top of iced, the Rust GUI library. Padding,
+        corners, text sizes and colors are decided once, in the kit. Your
+        screens say what goes where, and they all come out looking like the
+        same app.
+      </p>
+      <div class="cta">
+        <a class="btn primary" href="#start">Get started</a>
+        <a class="btn ghost" href={REPO}>View the source</a>
+      </div>
+
+      <div class="shot-frame">
+        <img
+          class="shot-light"
+          src="/screenshots/dashboard-macos-light.png"
+          width="1520"
+          height="1000"
+          alt="A load-test dashboard built from rime components in the macOS Light palette: pills, three readouts, a line chart, a meter and three buttons on a card."
+        />
+        <img
+          class="shot-dark"
+          src="/screenshots/dashboard-macos-dark.png"
+          width="1520"
+          height="1000"
+          alt="A load-test dashboard built from rime components in the macOS Dark palette: pills, three readouts, a line chart, a meter and three buttons on a card."
+        />
+      </div>
+      <p class="shot-caption">
+        A sample screen, drawn by the kit. Its code is <a href="#palettes">further down</a>.
+      </p>
+    </div>
+  </section>
+
+  <section id="compare">
+    <div class="wrap">
+      <h2>The same thing, shorter</h2>
+      <p class="sub">
+        Each component is a thin builder over the iced you would have written
+        by hand. The styling is still there; it is just written once.
+      </p>
+      <div class="versus">
+        {
+          versus.map((v) => (
+            <figure>
+              <div>
+                <h4>iced</h4>
+                <pre class="mono"><code>{v.raw}</code></pre>
+              </div>
+              <div>
+                <h4>rime</h4>
+                <pre class="mono"><code>{v.rime}</code></pre>
+              </div>
+            </figure>
+          ))
+        }
+      </div>
+      <p class="fine">
+        The trade is deliberate: rime offers fewer choices than iced does. When
+        one of them is wrong for a screen, use plain iced there. Components
+        return ordinary iced elements, so the two mix in the same tree.
+      </p>
+    </div>
+  </section>
+
+  <section id="palettes">
+    <div class="wrap">
+      <h2>One screen, any palette</h2>
+      <p class="sub">
+        Components read nine named colors from whichever palette is open, and
+        never hold one of their own. Ten palettes are built in; a palette of
+        yours is nine more values.
+      </p>
+      <PalettePicker client:visible palettes={palettes} initial="Dracula" />
+      <p class="fine" style="margin-bottom: 1rem;">
+        This function drew all ten. It asks for the accent or the danger color
+        and does not know which theme it is in.
+      </p>
+      <pre class="snippet mono"><code>{dashboard}</code></pre>
+    </div>
+  </section>
+
+  <section id="components">
+    <div class="wrap">
+      <h2>What is in the kit</h2>
+      <p class="sub">
+        From a button to a spreadsheet grid. This is most of it; the
+        {" "}<a href={`${REPO}/tree/main/rime/src/widgets`}>source</a> has one file for each,
+        opening with what it is for.
+      </p>
+      {
+        groups.map((g) => (
+          <div class="group">
+            <div class="shot-frame">
+              <img class="shot-light" src={`/screenshots/${g.shot}-light.png`} width="960" height="840" loading="lazy" alt={`In the macOS Light palette: ${g.alt}.`} />
+              <img class="shot-dark" src={`/screenshots/${g.shot}-dark.png`} width="960" height="840" loading="lazy" alt={`In the macOS Dark palette: ${g.alt}.`} />
+            </div>
+            <div>
+              <h3>{g.title}</h3>
+              <p>{g.body}</p>
+              <ul class="names">
+                {g.names.map((n) => (
+                  <li>{n}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        ))
+      }
+      <div class="grid pairs" style="margin-top: 2.4rem;">
+        {
+          chrome.map((c) => (
+            <div class="card">
+              <h3>{c.name}</h3>
+              <p>{c.body}</p>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <h2>How it works</h2>
+      <p class="sub">
+        Four rules let one kit serve several unrelated apps.
+      </p>
+      <ul class="checks">
+        <li>
+          <b>Your app opens the palette once.</b> One line at the top of
+          <code>view()</code> sets the colors for the whole render, and nothing
+          has to be passed down through your functions.
+        </li>
+        <li>
+          <b>Your app keeps the state.</b> What is selected, open or scrolled
+          goes in as an argument and comes back as your own message. The
+          components hold none of it.
+        </li>
+        <li>
+          <b>The kit knows nothing about your data.</b> A chart takes points and
+          a table takes text. Anything that understands your domain stays in
+          your app, built out of these pieces.
+        </li>
+        <li>
+          <b>A change in looks has to be accepted.</b> The tests render a
+          gallery of the components in three palettes and compare it with
+          committed pictures, pixel for pixel. A difference fails until someone
+          looks at it.
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="used">
+    <div class="wrap">
+      <h2>Used by</h2>
+      <p class="sub">
+        rime was pulled out of one app's interface so that others could share
+        it. These are open source, if you want to see it in a real program.
+      </p>
+      <div class="grid pairs">
+        {
+          users.map((u) => (
+            <div class="card">
+              <h3><a href={`https://github.com/alleato-llc/${u.name}`}>{u.name}</a></h3>
+              <p>{u.body}</p>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="wrap">
+      <h2>Get started</h2>
+      <p class="sub">
+        Add it from git; it is not on crates.io yet. iced comes with it, as
+        <code>rime::iced</code>, so the two versions always match.
+      </p>
+      <pre class="snippet mono"><code>{cargo}</code></pre>
+      <p class="fine" style="margin-bottom: 1rem;">
+        Then a whole app, with a theme toggle:
+      </p>
+      <pre class="snippet mono"><code>{quickstart}</code></pre>
+      <p class="fine" style="margin-bottom: 1rem;">
+        To see the components running, clone the repository and open the
+        gallery:
+      </p>
+      <pre class="snippet mono"><code>git clone https://github.com/alleato-llc/rime.git
+cd rime
+cargo run -p rime-demo</code></pre>
+
+      <div class="note" style="margin-top: 1.5rem;">
+        <b>Still early.</b> No version has been tagged, and components change as
+        the apps above need them to. Pin a <code>rev</code> instead of a branch
+        if you want updates only when you ask for them.
+      </div>
+
+      <div class="cta" style="justify-content: flex-start; margin-top: 1.5rem;">
+        <a class="btn primary" href={REPO}>Browse the code</a>
+        <a class="btn ghost" href={`${REPO}/blob/main/README.md`}>Read the docs</a>
+        <a class="btn ghost" href={`${REPO}/blob/main/COMPONENTS.md`}>Add a component</a>
+      </div>
+    </div>
+  </section>
+</Layout>

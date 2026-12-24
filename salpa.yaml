@@ -1,0 +1,9 @@
+# Site deploy config for salpa (github.com/alleato-llc/salpa), run from the repo
+# root by .github/workflows/deploy-site.yml. rime is a library and publishes no
+# binaries, so this file is deploy-only: the landing page.
+product: rime
+
+deploy:
+  source: web # npm build; sync web/dist
+  bucket: rime.alleato.dev # the site host
+  invalidate: true # bust the CDN cache after deploy

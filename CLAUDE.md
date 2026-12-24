@@ -69,6 +69,11 @@ text helpers (`grouped`, `hex_dump`).
   font and extending `icons::glyph`; keep each glyph's left side bearing equal
   to its outline's `xMin`, or it renders off-centre.
 
+`web/` is the landing page (Astro; it has its own [`web/CLAUDE.md`](./web/CLAUDE.md)).
+Its pictures are drawn by `demo/examples/site_shots.rs`, and the code it prints
+is read out of that file and `demo/examples/quickstart.rs`: after changing how a
+component on them looks, run `scripts/site-shots.sh` and commit the PNGs.
+
 `iced` is re-exported at the crate root (`rime::iced`) so dependents share one
 version.
 

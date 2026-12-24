@@ -1,0 +1,68 @@
+---
+import "../styles/global.css";
+import ThemeToggle from "../components/ThemeToggle.tsx";
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- iOS takes no SVG for the home screen; scripts/site-shots.sh renders this. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script is:inline>
+      // Resolve the theme before first paint: a stored choice wins, otherwise
+      // follow the system and keep following it until the user picks.
+      (() => {
+        const saved = localStorage.getItem("rime-theme");
+        const media = matchMedia("(prefers-color-scheme: dark)");
+        const apply = (mode) => (document.documentElement.dataset.theme = mode);
+        apply(saved ?? (media.matches ? "dark" : "light"));
+        media.addEventListener("change", (e) => {
+          if (!localStorage.getItem("rime-theme")) {
+            apply(e.matches ? "dark" : "light");
+          }
+        });
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="site">
+      <div class="wrap">
+        <a class="wordmark" href="/"><img class="mark" src="/favicon.svg" alt="" width="24" height="24" />rime</a>
+        <nav>
+          <a href="/#compare">Why</a>
+          <a href="/#palettes">Palettes</a>
+          <a href="/#components">Components</a>
+          <a href="/#how">How it works</a>
+          <a href="/#used">Used by</a>
+          <a href="/#start">Get started</a>
+        </nav>
+        <ThemeToggle client:load />
+      </div>
+    </header>
+
+    <main id="top">
+      <slot />
+    </main>
+
+    <footer class="site">
+      <div class="wrap">
+        <span>rime: an even coat of frost over iced</span>
+        <span>Free and open source, under the MIT license.</span>
+      </div>
+    </footer>
+  </body>
+</html>

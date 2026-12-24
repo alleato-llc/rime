@@ -11,5 +11,7 @@ iced = { workspace = true }
 png = "0.17"
 
 [dev-dependencies]
-# Headless rendering of the gallery for the golden-image test.
-rime = { path = "../rime", features = ["testing"] }
+# `testing`: headless rendering, for the gallery's golden-image test and the
+# landing page's pictures (examples/site_shots.rs). `app-icon`: the page's
+# home-screen icon, drawn from its SVG by the same example.
+rime = { path = "../rime", features = ["testing", "app-icon"] }
