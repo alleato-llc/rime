@@ -8,6 +8,7 @@
 //! Toggle the theme to confirm every component re-colors from the palette alone.
 
 mod shot;
+mod windowing;
 
 use iced::widget::{column, container, row, Space};
 use iced::{Element, Length, Point, Theme, Vector};
@@ -105,6 +106,8 @@ struct Gallery {
     // Uploaded once. Building these in `view` would re-upload every frame on
     // every redraw, which is exactly what Texture's docs warn about.
     frames: Vec<Texture>,
+    /// The second half: records, pickers, windows and overlays.
+    windowing: windowing::Windowing,
     shot: Option<shot::Shot>,
 }
 
@@ -277,6 +280,7 @@ enum Message {
     Flip,
     Count(i32),
     Pick(&'static str),
+    Windowing(windowing::Msg),
     Shot(shot::Event),
     Noop,
 }
@@ -339,6 +343,7 @@ impl Gallery {
                     return shot::handle(shot, event);
                 }
             }
+            Message::Windowing(message) => self.windowing.update(message),
             Message::Segment(index) => self.segment = index,
             Message::Path(path) => self.path = path,
             Message::Flip => self.switch_on = !self.switch_on,
@@ -759,6 +764,8 @@ impl Gallery {
                     },
                     Message::StripSelected,
                 ),
+
+                self.windowing.view().map(Message::Windowing),
 
                 section("Context menu (with submenu)"),
                 caption("Open a right-click menu whose \"More…\" row flies out a submenu."),

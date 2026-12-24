@@ -115,10 +115,12 @@ wgpu (`testing::render_on(Backend::Gpu, ...)`) and compared with
 little. They skip on a machine with no GPU adapter. Update them with the
 same `RIME_UPDATE_GOLDENS=1`, on `cargo test -p rime --all-features`.
 
-The gallery's test runs on macOS only (a few gallery glyphs fall back to system fonts) and on
+The gallery is `demo/src/main.rs` and, for records, pickers, window parts and
+overlays, `demo/src/windowing.rs` (its own state and messages, with behaviour
+tests beside it). The gallery's test runs on macOS only (a few gallery glyphs fall back to system fonts) and on
 iced's software renderer, which does not paint `canvas` content faithfully, so
 the chart and the transparency chequer are not really covered. It takes about
-13 seconds; the workspace `Cargo.toml` optimizes the rasterizing crates so it
+30 seconds; the workspace `Cargo.toml` optimizes the rasterizing crates so it
 is not a minute. A new component must still be added to the gallery, and now
 that also means regenerating the goldens.
 
