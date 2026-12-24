@@ -1,0 +1,7 @@
+[
+  { "name": "Select", "at": 0.000 },
+  { "name": "Edit", "at": 3.567 },
+  { "name": "Resize", "at": 7.300 },
+  { "name": "Whole column", "at": 9.733 },
+  { "name": "Scroll", "at": 11.833 }
+]
