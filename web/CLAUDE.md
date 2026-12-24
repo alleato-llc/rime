@@ -24,6 +24,13 @@ theme toggle, stylesheet structure and class names).
 - `src/lib/excerpt.ts` cuts the part between `// [page:name]` markers out of
   `../demo/examples/site_shots/*.rs` and `quickstart.rs`. **The code the page
   prints is code the repo compiles**; change it there, not here.
+- `src/lib/code.ts` is the code behind each component's name, cut the same way
+  from `../demo/tests/side_by_side/`: `kit.rs` has every component, `plain.rs`
+  the short ones again in plain iced, and the test beside them fails unless
+  each pair draws the same pixels. A component with no plain half shows the
+  length of its file in `../rime/src/widgets/`, counted at build time.
+  `Compare.tsx` draws the pair; `Slides.tsx` opens one at a time. The build
+  fails if a component has code and no slide names it.
 - `src/styles/global.css` is the design system. The colors are **dorado's,
   value for value**, so the sites read as one family: change them together.
 - `public/screenshots/`, `public/video/` and `src/data/sheet.json` (where the

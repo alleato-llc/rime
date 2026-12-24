@@ -7,6 +7,10 @@ Changes to the **landing page only** (`web/`). Format:
 
 ### Added
 
+- The code for every component: pick a name beside a picture and it opens
+  below, next to the same thing in plain iced, or to the length of the kit's
+  source where plain iced would be too long to show.
+- A link to iced in the introduction.
 - A section on fonts, with one screen in three pairs of them.
 - A recording of the spreadsheet grid being used, with buttons for its parts.
 - Slides for the components, in six groups that cover the whole kit: windows,

@@ -1,9 +1,11 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import PalettePicker from "../components/PalettePicker.tsx";
+import Compare from "../components/Compare.tsx";
 import SheetDemo from "../components/SheetDemo.tsx";
 import Slides from "../components/Slides.tsx";
 import sheetParts from "../data/sheet.json";
+import { code, codeFor } from "../lib/code";
 import { excerpt } from "../lib/excerpt";
 import shotsSource from "../../../demo/examples/site_shots/main.rs?raw";
 import screensSource from "../../../demo/examples/site_shots/screens.rs?raw";
@@ -12,6 +14,7 @@ import quickstartSource from "../../../demo/examples/quickstart.rs?raw";
 
 // The single source for the repository URL.
 const REPO = "https://github.com/alleato-llc/rime";
+const WIDGETS = `${REPO}/blob/main/rime/src/widgets`;
 
 // These are read out of files the repo compiles, so the page cannot print code
 // that has stopped working.
@@ -23,39 +26,8 @@ const quickstart = excerpt(quickstartSource);
 const cargo = `[dependencies]
 rime = { git = "https://github.com/alleato-llc/rime.git", branch = "main" }`;
 
-// The same thing twice. The raw halves are the README's.
-const versus = [
-  {
-    raw: `button(text("Run").size(13))
-    .on_press(Message::Run)
-    .padding([7, 16])
-    .style(rounded(button::primary))`,
-    rime: `button::primary("Run", Message::Run)`,
-  },
-  {
-    raw: `container(content)
-    .padding(16)
-    .style(|_| container::Style {
-        background: Some(surface.into()),
-        border: Border {
-            color: hairline,
-            width: 1.0,
-            radius: 12.0.into(),
-        },
-        shadow: Shadow { /* offset, blur, alpha */ },
-        ..Default::default()
-    })`,
-    rime: `card(content)`,
-  },
-  {
-    raw: `column![
-    text(value).size(22).color(ink),
-    text(label).size(12).color(muted),
-]
-.spacing(2)`,
-    rime: `stat("p50", "12 ms".to_string())`,
-  },
-];
+// Written both ways, to open with. Every other component's name shows its own.
+const versus = ["button::primary", "card", "stat"];
 
 // In the order of theme::builtin_themes().
 const palettes = [
@@ -126,7 +98,7 @@ const groups = [
         shot: "buttons",
         name: "Buttons",
         body: "A button for each weight, from the one thing to do to the one you barely notice, plus icons and tooltips.",
-        names: ["button::primary", "secondary", "bordered", "danger", "ghost", "ghost_compact", "icon", "tooltip"],
+        names: ["button::primary", "button::secondary", "button::bordered", "button::danger", "button::ghost", "button::ghost_compact", "button::icon", "tooltip"],
         alt: "six styles of button, a row of icon buttons, a segmented control, and a button with its tooltip showing",
       },
       {
@@ -160,7 +132,7 @@ const groups = [
         shot: "records",
         name: "Tables",
         body: "Draws only the rows in view. Columns can be resized and rows dragged into a new order.",
-        names: ["table", "section", "meter"],
+        names: ["table", "section", "caption", "meter"],
         alt: "a table of files with one row selected, above a storage meter",
       },
       {
@@ -317,6 +289,14 @@ const groups = [
   },
 ];
 
+// The code for every name on some slides.
+const codesIn = (slides: { names: string[] }[]) => codeFor(slides.flatMap((s) => s.names));
+
+// Every component's code has a name on the page to open it.
+const shown = [...type, ...groups.flatMap((g) => g.slides)].flatMap((s) => s.names);
+const unseen = Object.keys(code).filter((name) => !shown.includes(name));
+if (unseen.length) throw new Error(`no slide names ${unseen.join(", ")}`);
+
 const beyond = [
   {
     name: "Native on macOS",
@@ -346,7 +326,7 @@ const users = [
       <h1>rime</h1>
       <p class="tagline">Stop styling every button.</p>
       <p class="lead">
-        rime is a component kit on top of iced, the Rust GUI library. Padding,
+        rime is a component kit on top of <a href="https://iced.rs">iced</a>, the Rust GUI library. Padding,
         corners, text sizes and colors are decided once, in the kit. Your
         screens say what goes where, and they all come out looking like the
         same app.
@@ -387,20 +367,16 @@ const users = [
       </p>
       <div class="versus">
         {
-          versus.map((v) => (
-            <figure>
-              <div>
-                <h4>iced</h4>
-                <pre class="mono"><code>{v.raw}</code></pre>
-              </div>
-              <div>
-                <h4>rime</h4>
-                <pre class="mono"><code>{v.rime}</code></pre>
-              </div>
-            </figure>
-          ))
+          versus.map((name) => <Compare code={code[name]} source={WIDGETS} />)
         }
       </div>
+      <p class="fine">
+        Both sides compile, and a test checks that they draw the same picture.
+        <code>c</code> is a set of colors you would keep yourself.
+        <a href="#components">Further down</a>, pick any component by name to
+        see its code. For the ones too long to write out in plain iced, it
+        links to the kit's source instead.
+      </p>
       <p class="fine">
         The trade is deliberate: rime offers fewer choices than iced does. When
         one of them is wrong for a screen, use plain iced there. Components
@@ -434,7 +410,7 @@ const users = [
         one for the rest, and every component below is set in them. Change them
         in a settings screen and the next frame has the new ones.
       </p>
-      <Slides client:visible label="One screen in three pairs of fonts" slides={type} />
+      <Slides client:visible label="One screen in three pairs of fonts" slides={type} code={codesIn(type)} source={WIDGETS} />
       <p class="fine" style="margin-bottom: 1rem;">
         This is the second pair. It is opened with
         <code>typography::enter(serif())</code>, beside the palette.
@@ -467,14 +443,22 @@ const users = [
       <p class="sub">
         Everything else, from a button to a whole window. The
         {" "}<a href={`${REPO}/tree/main/rime/src/widgets`}>source</a> has one file for each,
-        opening with what it is for.
+        opening with what it is for. Pick a name beside a picture to see what it
+        takes to write, with rime and without.
       </p>
       {
-        groups.map((g) => (
+        groups.map((g, i) => (
           <div class="group">
             <h3>{g.title}</h3>
             <p>{g.body}</p>
-            <Slides client:visible label={g.title} slides={g.slides} />
+            <Slides
+              client:visible
+              label={g.title}
+              slides={g.slides}
+              code={codesIn(g.slides)}
+              source={WIDGETS}
+              initial={i === 0 ? "slider" : undefined}
+            />
           </div>
         ))
       }

@@ -75,6 +75,10 @@ Its pictures and its recording of the spreadsheet are drawn by
 and `demo/examples/quickstart.rs`: after changing how a component looks, run
 `scripts/site-shots.sh` and commit what it writes. The page shows every
 component, so a new one also needs a place in `screens.rs` and on the page.
+The code behind each name there is `demo/tests/side_by_side/`: add the new
+component to `kit.rs`, and to `plain.rs` too if plain iced can draw it in a
+screenful. A test holds each pair to the same pixels, so changing how a
+component looks means changing its plain half with it.
 
 `iced` is re-exported at the crate root (`rime::iced`) so dependents share one
 version.

@@ -1,7 +1,7 @@
 name: Deploy site
 
 # The landing page in web/ deploys to the static host (rime.alleato.dev) on
-# every push to main that touches it, the example sources whose code it
+# every push to main that touches it, the kit or example sources whose code it
 # prints, or the salpa config.
 #
 # salpa (github.com/alleato-llc/salpa, a private house release tool pulled from
@@ -33,6 +33,8 @@ on:
     paths:
       - "web/**"
       - "demo/examples/**"
+      - "demo/tests/side_by_side/**"
+      - "rime/src/widgets/**" # the page says how long each one is
       - "salpa.yaml"
       - ".github/workflows/deploy-site.yml"
   workflow_dispatch:
