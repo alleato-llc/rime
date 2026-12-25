@@ -1,5 +1,5 @@
 //! Draws the landing page's pictures (`web/public/screenshots/`) and the frames
-//! of its spreadsheet recording: small screens composed from the kit, rendered
+//! of its two recordings: small screens composed from the kit, rendered
 //! headless on the GPU, so nothing opens a window or needs a screen-recording
 //! permission.
 //!
@@ -11,6 +11,8 @@
 //!   built-in palette, from one function that never mentions a theme, and the
 //!   article once in each pair of fonts, from one that never mentions a font.
 //! - `sheet.rs` has a small spreadsheet app and the script that works it.
+//! - `live.rs` works `../live_chart.rs`, an app whose chart is fed by events.
+//! - `recording.rs` has what the two recordings share.
 //!
 //! The page prints some of this source beside the pictures, reading it from
 //! these files between the `[page:name]` markers, so the code it shows is the
@@ -18,6 +20,12 @@
 //!
 //! These are pictures for people, not golden images: nothing compares them.
 
+mod live;
+/// The app `live.rs` records, which also runs by itself.
+#[path = "../live_chart.rs"]
+#[allow(dead_code)]
+mod live_chart;
+mod recording;
 mod screens;
 mod sheet;
 
@@ -221,7 +229,7 @@ fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let public = root.join("web/public");
     let shots = public.join("screenshots");
-    // `stills` leaves out the recording, which takes most of the time.
+    // `stills` leaves out the recordings, which take most of the time.
     let stills_only = std::env::args().any(|arg| arg == "stills");
 
     for (name, palette, _) in theme::builtin_themes() {
@@ -242,10 +250,17 @@ fn main() {
     std::fs::write(public.join("apple-touch-icon.png"), icon).expect("the icon is written");
 
     if !stills_only {
+        let data = root.join("web/src/data");
+        std::fs::create_dir_all(&data).expect("the data folder");
         sheet::record(
             &MODES,
             &root.join("target/site-sheet"),
-            &root.join("web/src/data/sheet.json"),
+            &data.join("sheet.json"),
+        );
+        live::record(
+            &MODES,
+            &root.join("target/site-live"),
+            &data.join("live.json"),
         );
     }
 }

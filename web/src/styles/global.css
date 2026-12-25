@@ -672,9 +672,54 @@ footer.site .wrap {
   color: var(--muted);
 }
 
-.sheet-demo .shot-frame {
+.recording .shot-frame {
   width: 100%;
   margin-top: 0;
+}
+
+/* The latest message of each kind, lit as it arrives. */
+.arrived {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.arrived li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  transition: border-color 0.3s;
+}
+
+.arrived li.now {
+  border-color: var(--accent);
+  transition: none;
+}
+
+.arrived code {
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .arrived {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+
+  .arrived li {
+    grid-template-columns: 1fr 1.2fr auto;
+    align-items: baseline;
+  }
 }
 
 .names {

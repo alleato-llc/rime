@@ -7,6 +7,8 @@ Changes to the **landing page only** (`web/`). Format:
 
 ### Added
 
+- A chart moved by events: a recording of a small monitor, the messages its
+  app got as they arrive, and the code from event to chart.
 - The code for every component: pick a name beside a picture and it opens
   below, next to the same thing in plain iced, or to the length of the kit's
   source where plain iced would be too long to show.

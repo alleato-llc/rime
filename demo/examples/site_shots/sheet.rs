@@ -6,12 +6,12 @@
 //! pointer, wheel and key events to the grid; what the grid reports goes
 //! through [`Sheet::update`], and the next frame is [`Sheet::view`] again.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use iced::keyboard::key::Named;
-use iced::mouse::{self, Button, Event as Mouse, ScrollDelta};
-use iced::widget::{canvas, column, container, stack, text_input};
-use iced::{Color, Element, Event, Length, Point, Rectangle, Size, Vector};
+use iced::mouse::{Button, Event as Mouse, ScrollDelta};
+use iced::widget::{column, container, text_input};
+use iced::{Element, Event, Length, Point, Size, Vector};
 use rime::format::grouped;
 use rime::testing::iced_test::simulator::click;
 use rime::testing::{click_at, simulator_on, Backend};
@@ -19,10 +19,10 @@ use rime::theme::{self, tokens, Palette};
 use rime::widgets::title_bar::HEIGHT as TITLE;
 use rime::widgets::{grid, status_bar, CellAlign, GridCell, GridMetrics, GridSelection};
 
-use crate::{save, window, Mode};
+use crate::recording::{self, ease, Chapters, Pointer, Reel, FPS};
+use crate::{window, Mode};
 
 const SIZE: Size = Size::new(760.0, 500.0);
-const FPS: f64 = 30.0;
 
 const METRICS: GridMetrics = GridMetrics {
     row_height: 28.0,
@@ -217,13 +217,6 @@ fn editor(typed: &str) -> Element<'_, Message> {
         .into()
 }
 
-/// What the pointer looks like.
-#[derive(Clone, Copy, PartialEq)]
-enum Pointer {
-    Arrow,
-    Resize,
-}
-
 /// One picture of the recording, and how many ticks of the clock it lasts.
 struct Frame {
     sheet: Sheet,
@@ -239,7 +232,7 @@ struct Script {
     pointer: Pointer,
     frames: Vec<Frame>,
     /// Where each part starts, in seconds, for the page's chapter buttons.
-    chapters: Vec<(&'static str, f64)>,
+    chapters: Chapters,
 }
 
 impl Script {
@@ -389,10 +382,6 @@ impl Script {
     }
 }
 
-fn ease(t: f32) -> f32 {
-    t * t * (3.0 - 2.0 * t)
-}
-
 /// The session: select, edit, resize, take a whole column, scroll.
 fn script() -> Script {
     let mut s = Script {
@@ -460,78 +449,12 @@ fn framed(sheet: &Sheet) -> Element<'_, Message> {
     window("Orders", 0.0, Message::Nothing, sheet.view())
 }
 
-/// The pointer, drawn over everything: a headless render has none.
-struct Cursor(Point, Pointer);
-
-impl<M> canvas::Program<M> for Cursor {
-    type State = ();
-
-    fn draw(
-        &self,
-        _state: &(),
-        renderer: &iced::Renderer,
-        _theme: &iced::Theme,
-        bounds: Rectangle,
-        _cursor: mouse::Cursor,
-    ) -> Vec<canvas::Geometry> {
-        let mut frame = canvas::Frame::new(renderer, bounds.size());
-        let outline: &[(f32, f32)] = match self.1 {
-            Pointer::Arrow => &[
-                (0.0, 0.0),
-                (0.0, 16.0),
-                (3.8, 12.6),
-                (6.4, 18.4),
-                (9.0, 17.2),
-                (6.5, 11.6),
-                (11.4, 11.4),
-            ],
-            Pointer::Resize => &[
-                (-10.0, 0.0),
-                (-5.0, -5.0),
-                (-5.0, -1.5),
-                (5.0, -1.5),
-                (5.0, -5.0),
-                (10.0, 0.0),
-                (5.0, 5.0),
-                (5.0, 1.5),
-                (-5.0, 1.5),
-                (-5.0, 5.0),
-            ],
-        };
-        let shape = canvas::Path::new(|path| {
-            for (i, (x, y)) in outline.iter().enumerate() {
-                let point = self.0 + Vector::new(*x, *y);
-                if i == 0 {
-                    path.move_to(point);
-                } else {
-                    path.line_to(point);
-                }
-            }
-            path.close();
-        });
-        frame.stroke(
-            &shape,
-            canvas::Stroke::default()
-                .with_color(Color::WHITE)
-                .with_width(2.5),
-        );
-        frame.fill(&shape, Color::BLACK);
-        vec![frame.into_geometry()]
-    }
-}
-
-/// Draw the session's frames in each mode under `frames`, with a list of how
-/// long each lasts (`scripts/site-shots.sh` has ffmpeg join them), and write where its parts start to `chapters`.
+/// Draw the session's frames in each mode under `frames`, and write where its
+/// parts start to `chapters`.
 pub fn record(modes: &[Mode], frames: &Path, chapters: &Path) {
     let script = script();
-
-    let parts: Vec<String> = script
-        .chapters
-        .iter()
-        .map(|(name, at)| format!("  {{ \"name\": \"{name}\", \"at\": {at:.3} }}"))
-        .collect();
-    std::fs::create_dir_all(chapters.parent().expect("a folder")).expect("the data folder");
-    std::fs::write(chapters, format!("[\n{}\n]\n", parts.join(",\n"))).expect("the chapters");
+    let parts = recording::chapters(&script.chapters);
+    std::fs::write(chapters, parts + "\n").expect("the chapters");
 
     // The palette channel is per thread, so the modes can be drawn at once.
     std::thread::scope(|threads| {
@@ -543,17 +466,10 @@ pub fn record(modes: &[Mode], frames: &Path, chapters: &Path) {
 }
 
 fn draw(script: &Script, mode: Mode, folder: &Path) {
-    let _ = std::fs::remove_dir_all(folder);
-    std::fs::create_dir_all(folder).expect("the frames' folder");
     let _scope = theme::enter(mode.palette);
-    let theme = mode.palette.surface_theme(mode.name);
-    let mut list = String::new();
-    for (i, frame) in script.frames.iter().enumerate() {
-        let name = PathBuf::from(format!("{i:04}.png"));
-        let pointer = canvas(Cursor(frame.at, frame.pointer))
-            .width(Length::Fill)
-            .height(Length::Fill);
-        let view: Element<'_, Message> = stack![framed(&frame.sheet), pointer].into();
+    let mut reel = Reel::new(folder, mode);
+    for frame in &script.frames {
+        let view = recording::with_pointer(framed(&frame.sheet), frame.at, frame.pointer);
         let mut ui = simulator_on(Backend::Gpu, SIZE, view);
         if let Some((row, _)) = &frame.sheet.editing {
             // Focus it, so its caret shows.
@@ -562,14 +478,7 @@ fn draw(script: &Script, mode: Mode, folder: &Path) {
             click_at(&mut ui, Point::new(x, y));
             ui.tap_key(Named::End);
         }
-        save(&mut ui, &folder.join(&name), &theme);
-        let seconds = f64::from(frame.ticks) / FPS;
-        list += &format!("file '{}'\nduration {seconds:.4}\n", name.display());
-        if i + 1 == script.frames.len() {
-            // ffmpeg drops the last duration unless the file is named again.
-            list += &format!("file '{}'\n", name.display());
-        }
+        reel.add(&mut ui, frame.ticks);
     }
-    std::fs::write(folder.join("frames.txt"), list).expect("the list of frames");
-    println!("{}: {} frames", folder.display(), script.frames.len());
+    reel.finish();
 }

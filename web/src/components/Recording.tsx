@@ -7,19 +7,30 @@ interface Chapter {
   body: string;
 }
 
+/** A kind of message the recorded app gets, and what sends it. */
+interface Kind {
+  name: string;
+  from: string;
+}
+
 interface Props {
+  /** The files are `/video/{name}-{light,dark}.{mp4,jpg}`. */
+  name: string;
+  /** What it shows, in words. */
+  alt: string;
   chapters: Chapter[];
+  /** The messages the app got, as `[seconds, message]`, oldest first. With
+   *  these, the latest of each kind shows under the picture as it plays. */
+  messages?: [number, string][];
+  kinds?: Kind[];
 }
 
 type Mode = "light" | "dark";
 
-const ALT =
-  "A spreadsheet of orders with five columns, a block of cells selected, and their sum in the status bar.";
-
-/** The recording of the spreadsheet, in the page's theme. It plays while it is
+/** A recording of an app at work, in the page's theme. It plays while it is
  *  on screen, unless the visitor asked for less motion or paused it; until the
  *  script runs there is a still in its place. */
-export default function SheetDemo({ chapters }: Props) {
+export default function Recording({ name, alt, chapters, messages, kinds }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   // Where to carry on from when the theme, and so the file, changes.
@@ -56,6 +67,19 @@ export default function SheetDemo({ chapters }: Props) {
     return () => seen.disconnect();
   }, [mode]);
 
+  // The video's own time events come four times a second, too few to show a
+  // message as it arrives.
+  useEffect(() => {
+    if (!playing || !messages) return;
+    let next = 0;
+    const read = () => {
+      if (video.current) setTime(video.current.currentTime);
+      next = requestAnimationFrame(read);
+    };
+    next = requestAnimationFrame(read);
+    return () => cancelAnimationFrame(next);
+  }, [playing]);
+
   const toggle = () => {
     const v = video.current;
     if (!v) return;
@@ -78,7 +102,7 @@ export default function SheetDemo({ chapters }: Props) {
   );
 
   return (
-    <div class="sheet-demo">
+    <div class="recording">
       <div class="slides-bar">
         <div class="picker-options" role="group" aria-label="Parts of the recording">
           {chapters.map((c, i) => (
@@ -98,15 +122,15 @@ export default function SheetDemo({ chapters }: Props) {
           <video
             key={mode}
             ref={video}
-            src={`/video/sheet-${mode}.mp4`}
-            poster={`/video/sheet-${mode}.jpg`}
+            src={`/video/${name}-${mode}.mp4`}
+            poster={`/video/${name}-${mode}.jpg`}
             width="1520"
             height="1000"
             muted
             loop
             playsInline
             preload="none"
-            aria-label={ALT}
+            aria-label={alt}
             onLoadedMetadata={(e) => (e.currentTarget.currentTime = resume.current)}
             onTimeUpdate={(e) => {
               resume.current = e.currentTarget.currentTime;
@@ -120,15 +144,30 @@ export default function SheetDemo({ chapters }: Props) {
             <img
               key={m}
               class={`shot-${m}`}
-              src={`/video/sheet-${m}.jpg`}
+              src={`/video/${name}-${m}.jpg`}
               width="1520"
               height="1000"
               loading="lazy"
-              alt={ALT}
+              alt={alt}
             />
           ))
         )}
       </div>
+      {messages && kinds && (
+        <ul class="arrived">
+          {kinds.map(({ name: kind, from }) => {
+            const got = messages.filter(([at, m]) => at <= time && m.startsWith(kind));
+            const last = got[got.length - 1];
+            return (
+              <li key={kind} class={last && time - last[0] < 0.2 ? "now" : undefined}>
+                <span>from {from}</span>
+                <code>{last ? last[1] : kind}</code>
+                <span>{got.length} so far</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <p class="shot-caption">{chapters[current].body}</p>
     </div>
   );

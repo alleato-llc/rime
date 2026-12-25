@@ -70,9 +70,9 @@ text helpers (`grouped`, `hex_dump`).
   to its outline's `xMin`, or it renders off-centre.
 
 `web/` is the landing page (Astro; it has its own [`web/CLAUDE.md`](./web/CLAUDE.md)).
-Its pictures and its recording of the spreadsheet are drawn by
+Its pictures and its recordings (the spreadsheet, the live chart) are drawn by
 `demo/examples/site_shots/`, and the code it prints is read out of those files
-and `demo/examples/quickstart.rs`: after changing how a component looks, run
+and `demo/examples/{quickstart,live_chart}.rs`: after changing how a component looks, run
 `scripts/site-shots.sh` and commit what it writes. The page shows every
 component, so a new one also needs a place in `screens.rs` and on the page.
 The code behind each name there is `demo/tests/side_by_side/`: add the new
