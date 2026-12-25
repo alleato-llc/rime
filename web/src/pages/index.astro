@@ -2,14 +2,16 @@
 import Layout from "../layouts/Layout.astro";
 import PalettePicker from "../components/PalettePicker.tsx";
 import Compare from "../components/Compare.tsx";
-import SheetDemo from "../components/SheetDemo.tsx";
+import Recording from "../components/Recording.tsx";
 import Slides from "../components/Slides.tsx";
+import live from "../data/live.json";
 import sheetParts from "../data/sheet.json";
 import { code, codeFor } from "../lib/code";
 import { excerpt } from "../lib/excerpt";
 import shotsSource from "../../../demo/examples/site_shots/main.rs?raw";
 import screensSource from "../../../demo/examples/site_shots/screens.rs?raw";
 import sheetSource from "../../../demo/examples/site_shots/sheet.rs?raw";
+import liveSource from "../../../demo/examples/live_chart.rs?raw";
 import quickstartSource from "../../../demo/examples/quickstart.rs?raw";
 
 // The single source for the repository URL.
@@ -76,11 +78,26 @@ const sheetBodies: Record<string, string> = {
   "Whole column": "Click a header to take the whole column: 9,999 totals, added up.",
   Scroll: "Scroll through ten thousand rows. Only the ones in view are drawn.",
 };
-const chapters = sheetParts.map((part) => {
-  const body = sheetBodies[part.name];
-  if (!body) throw new Error(`nothing written about the part "${part.name}"`);
-  return { ...part, body };
-});
+const liveBodies: Record<string, string> = {
+  Readings:
+    "A probe on its own thread takes a reading five times a second. Each one arrives as a message, and the chart moves along by one.",
+  Limit:
+    "Dragging the slider sends messages too, in between the readings. The red line and the count follow the number it sets.",
+  "Pause button":
+    "The button sends one message. The app stops listening to the probe, so nothing arrives and nothing needs drawing.",
+  Hover:
+    "Still paused, the chart reads out what is under the pointer. It does that by itself, so the app gets no message.",
+  Resume: "The same button again, and the readings pick up.",
+};
+
+/** A recording's parts, each with what is written about it. */
+function chapters(parts: { name: string; at: number }[], bodies: Record<string, string>) {
+  return parts.map((part) => {
+    const body = bodies[part.name];
+    if (!body) throw new Error(`nothing written about the part "${part.name}"`);
+    return { ...part, body };
+  });
+}
 
 const groups = [
   {
@@ -426,7 +443,12 @@ const users = [
         The largest component is a grid for spreadsheets. This is a small app
         built on it: ten thousand rows of made-up orders.
       </p>
-      <SheetDemo client:visible chapters={chapters} />
+      <Recording
+        client:visible
+        name="sheet"
+        alt="A spreadsheet of orders with five columns, a block of cells selected, and their sum in the status bar."
+        chapters={chapters(sheetParts, sheetBodies)}
+      />
       <p class="fine" style="margin-bottom: 1rem;">
         Recorded without a window, by sending real clicks, drags and keys to
         the grid. The grid draws cells and reports what was done to them. The
@@ -434,6 +456,39 @@ const users = [
         shows them:
       </p>
       <pre class="snippet mono"><code>{sheetView}</code></pre>
+    </div>
+  </section>
+
+  <section id="events">
+    <div class="wrap">
+      <h2>A chart that events move</h2>
+      <p class="sub">
+        rime works the way iced does. Something happens, your app gets a
+        message and changes its state, and the screen is drawn again from that.
+        Here a probe, a slider and a button all act on one chart.
+      </p>
+      <Recording
+        client:visible
+        name="live"
+        alt="A latency monitor: the latest reading, how many are over the limit, a line chart crossed by a red limit line, and a slider that sets the limit."
+        chapters={chapters(live.parts, liveBodies)}
+        messages={live.messages as [number, string][]}
+        kinds={[
+          { name: "Reading", from: "the probe" },
+          { name: "Limit", from: "the slider" },
+          { name: "Pause", from: "the button" },
+        ]}
+      />
+      <p class="fine" style="margin-bottom: 1rem;">
+        Under the picture are the messages the app got while it was recorded.
+        The readings are made up. This is the code that takes a message to
+        the chart:
+      </p>
+      <pre class="snippet mono"><code>{excerpt(liveSource, "live")}</code></pre>
+      <p class="fine">
+        To try it, run <code>cargo run -p rime-demo --example live_chart</code>
+        in a copy of <a href={REPO}>the repository</a>.
+      </p>
     </div>
   </section>
 

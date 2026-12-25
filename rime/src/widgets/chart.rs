@@ -15,7 +15,7 @@
 //! [`Series`] and hand them here.
 
 use iced::mouse;
-use iced::widget::canvas::{self, Frame, Geometry, Path, Stroke, Text};
+use iced::widget::canvas::{self, Action, Event, Frame, Geometry, Path, Stroke, Text};
 use iced::{Color, Element, Length, Point, Rectangle, Renderer, Theme};
 
 /// One labelled data series: points are `(x, y)` in data units.
@@ -53,11 +53,32 @@ pub struct LineChart {
 const MARGIN: f32 = 34.0;
 
 impl<Message> canvas::Program<Message> for LineChart {
-    type State = ();
+    /// Whether the readout is showing.
+    type State = bool;
+
+    /// The readout follows the pointer, and iced draws again only when asked:
+    /// without this a chart nothing else moves would keep a stale one. No
+    /// message is sent, since the host has nothing to do.
+    fn update(
+        &self,
+        hovered: &mut bool,
+        event: &Event,
+        bounds: Rectangle,
+        cursor: mouse::Cursor,
+    ) -> Option<Action<Message>> {
+        if !matches!(
+            event,
+            Event::Mouse(mouse::Event::CursorMoved { .. } | mouse::Event::CursorLeft)
+        ) {
+            return None;
+        }
+        let was = std::mem::replace(hovered, cursor.is_over(bounds));
+        (was || *hovered).then(Action::request_redraw)
+    }
 
     fn draw(
         &self,
-        _state: &(),
+        _state: &bool,
         renderer: &Renderer,
         theme: &Theme,
         bounds: Rectangle,
@@ -345,4 +366,44 @@ pub fn sparkline<'a, Message: 'a>(
         .width(Length::Fixed(width))
         .height(Length::Fixed(height))
         .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use iced::widget::canvas::Program;
+    use iced::window::RedrawRequest;
+
+    /// Whether the pointer moving to `x` has the chart drawn again.
+    fn redraws(chart: &LineChart, hovered: &mut bool, x: f32) -> bool {
+        let position = Point::new(x, 50.0);
+        let action: Option<Action<()>> = chart.update(
+            hovered,
+            &Event::Mouse(mouse::Event::CursorMoved { position }),
+            Rectangle::new(Point::ORIGIN, iced::Size::new(200.0, 100.0)),
+            mouse::Cursor::Available(position),
+        );
+        action.is_some_and(|action| {
+            let (message, redraw, _) = action.into_inner();
+            assert!(message.is_none());
+            redraw == RedrawRequest::NextFrame
+        })
+    }
+
+    #[test]
+    fn the_readout_follows_the_pointer_and_goes_with_it() {
+        let chart = LineChart {
+            title: String::new(),
+            series: Vec::new(),
+            y_max: None,
+            y_max_label: None,
+            hover_format: None,
+        };
+        let mut hovered = false;
+        assert!(!redraws(&chart, &mut hovered, 300.0), "elsewhere");
+        assert!(redraws(&chart, &mut hovered, 60.0), "onto it");
+        assert!(redraws(&chart, &mut hovered, 90.0), "along it");
+        assert!(redraws(&chart, &mut hovered, 300.0), "off it, to clear");
+        assert!(!redraws(&chart, &mut hovered, 310.0), "and then no more");
+    }
 }

@@ -18,11 +18,11 @@ theme toggle, stylesheet structure and class names).
   otherwise it follows the system.
 - `src/components/` holds the islands: the theme toggle, the palette picker,
   the slides (`Slides.tsx`: a track that scrolls and snaps, and never moves on
-  its own) and the spreadsheet's recording (`SheetDemo.tsx`: plays while on
+  its own) and the recordings (`Recording.tsx`: plays while on
   screen, not at all for a visitor who asks for less motion, and can be
   paused).
 - `src/lib/excerpt.ts` cuts the part between `// [page:name]` markers out of
-  `../demo/examples/site_shots/*.rs` and `quickstart.rs`. **The code the page
+  `../demo/examples/site_shots/*.rs`, `quickstart.rs` and `live_chart.rs`. **The code the page
   prints is code the repo compiles**; change it there, not here.
 - `src/lib/code.ts` is the code behind each component's name, cut the same way
   from `../demo/tests/side_by_side/`: `kit.rs` has every component, `plain.rs`
@@ -33,11 +33,11 @@ theme toggle, stylesheet structure and class names).
   fails if a component has code and no slide names it.
 - `src/styles/global.css` is the design system. The colors are **dorado's,
   value for value**, so the sites read as one family: change them together.
-- `public/screenshots/`, `public/video/` and `src/data/sheet.json` (where the
-  recording's parts start) are written by `../scripts/site-shots.sh`
+- `public/screenshots/`, `public/video/` and `src/data/*.json` (where the
+  recordings' parts start, and the messages the live chart's app got) are written by `../scripts/site-shots.sh`
   (`../demo/examples/site_shots/`), never by hand. A slide is a function in
   `screens.rs`, a line in `main.rs` and an entry in `index.astro`; a part of
-  the recording is a `chapter` in `sheet.rs` and a sentence in `index.astro`,
+  a recording is a `chapter` in `sheet.rs` or `live.rs` and a sentence in `index.astro`,
   and the build fails without the sentence. The script also renders
   `public/apple-touch-icon.png` from `public/favicon.svg`; keep that SVG plain
   enough for resvg (no CSS, no scripts).

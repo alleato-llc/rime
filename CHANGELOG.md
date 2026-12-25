@@ -222,6 +222,9 @@ so current work lives under **Unreleased**.
   nested inside a bordered pane, rather than reading as a second raised bar).
 
 ### Fixed
+- **`line_chart`'s hover readout follows the pointer** in a window nothing else
+  redraws. The chart never asked iced to draw it again, so the readout only
+  moved when something else did.
 - **`filmstrip` with no items no longer collapses its whole parent** — the empty
   branch called `.height(Length::Fixed(..))` and then `.center_y(Length::Fill)`,
   and `center_y` sets height as well as alignment, so the `Fill` won. Inside a
