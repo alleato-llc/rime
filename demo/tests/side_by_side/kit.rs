@@ -9,12 +9,14 @@
 #![allow(clippy::useless_conversion)]
 
 use iced::widget::column;
-use iced::{Element, Point, Size};
+use iced::{Element, Point, Rectangle, Size};
 use rime::icons::{self, glyph};
 use rime::theme::{
     self, input_style, mix, on_fill, pick_style, rounded, tokens, Accent, Appearance,
 };
 use rime::typography;
+use rime::widgets::code_editor::{Ink, Mark};
+use rime::widgets::graph::{Card, Edge};
 use rime::widgets::spectrogram::{spectrogram, Gradient};
 use rime::widgets::*;
 
@@ -469,6 +471,52 @@ pub fn show_spectrogram(app: &App) -> Element<'_, Message> {
     // [page:spectrogram]
     spectrogram(&app.history, &Gradient::magma())
     // [/page:spectrogram]
+    .into()
+}
+
+pub fn show_graph(app: &App) -> Element<'_, Message> {
+    // [page:graph]
+    let step = |id, title: &str, y| Card {
+        id,
+        bounds: Rectangle::new(Point::new(20.0, y), Size::new(200.0, 90.0)),
+        title: title.into(),
+        subtitle: "src/**".into(),
+        readouts: vec![("41 s".into(), tokens().warn)],
+        badge: None,
+        tint: tokens().warn,
+        outline: None,
+        level: 0.7,
+        faded: false,
+    };
+    let flow = Edge {
+        from: Point::new(120.0, 150.0),
+        to: Point::new(120.0, 110.0),
+        width: 3.0,
+        color: tokens().muted,
+        dashed: false,
+        label: Some("38 MB".into()),
+        faded: false,
+    };
+    graph(
+        vec![step(0, "Package", 20.0), step(1, "Compile", 150.0)],
+        vec![flow],
+        Size::new(240.0, 260.0),
+    )
+    .view(app.look)
+    .on_view(Message::Look)
+    .selected(app.selected)
+    .on_select(Message::Step)
+    // [/page:graph]
+    .into()
+}
+
+pub fn show_code_editor(app: &App) -> Element<'_, Message> {
+    // [page:code_editor]
+    code_editor(&app.script)
+        .inks(vec![Ink { range: 0..4, color: tokens().accent, bold: true }])
+        .marks(vec![Mark { range: 5..12, color: tokens().fill(2.0) }])
+        .on_action(Message::Write)
+    // [/page:code_editor]
     .into()
 }
 

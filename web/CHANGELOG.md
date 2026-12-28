@@ -7,6 +7,7 @@ Changes to the **landing page only** (`web/`). Format:
 
 ### Added
 
+- A slide for the graph and the code editor.
 - A chart moved by events: a recording of a small monitor, the messages its
   app got as they arrive, and the code from event to chart.
 - The code for every component: pick a name beside a picture and it opens

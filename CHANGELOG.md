@@ -7,6 +7,12 @@ so current work lives under **Unreleased**.
 ## [Unreleased]
 
 ### Added
+- **`graph`**: a diagram of cards joined by curves that zooms and pans. The
+  caller lays it out and keeps the view, which starts as `View::Fit`. Scroll or
+  drag to pan, command and scroll to zoom about the pointer.
+- **`code_editor`**: iced's text editor with coloured text (`Ink`) and marked
+  text (`Mark`), which iced's own highlighting cannot give a background to. It
+  scrolls by itself, follows the caret and shows a scroll bar.
 - **`theme::Appearance`** and **`theme::Accent`**: the one look rime's
   macOS apps share. An appearance (System, Light, Dark) picks macOS's light
   or dark palette, and an accent (Blue, the default, Royal purple, Teal,

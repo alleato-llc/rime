@@ -2,22 +2,25 @@
 //! put every component in the kit on the page.
 
 use iced::widget::{column, container, row, stack, text_editor, themer, Space};
-use iced::{Alignment, Color, Element, Length, Point};
+use iced::{Alignment, Color, Element, Length, Point, Rectangle, Size};
 use rime::icons::{glyph, icon};
-use rime::theme::{self, color_hex, tokens, Accent, PALETTE_KEYS};
+use rime::theme::{self, color_hex, mix, tokens, Accent, PALETTE_KEYS};
 use rime::typography::{heading, text};
+use rime::widgets::code_editor::{Ink, Mark};
+use rime::widgets::graph::{Card, Edge};
 use rime::widgets::menu::BAR_HEIGHT;
 use rime::widgets::spectrogram::{spectrogram, Gradient, History};
 use rime::widgets::{
     autocomplete_field, banner, bars, bit_grid, board, button, calendar, caption, card,
-    checkerboard, child_window, color_field, context_menu, date_field, dialog, disclosure,
-    empty_state, filmstrip, form_group, form_row, form_switch, header_row, hex_view, image_view,
-    labeled, level_meters, line_chart, menu_bar, meter, notice, path_field, pill, player, popover,
-    rename_bar, section, secure_input, segmented, select, settings, shortcut_row, slider,
-    sparkline, split, stat, status_bar, stepper, table, tabs, text_field, toggle, tooltip, trimmed,
-    waveform, Axis, BitBand, FilmstripItem, FilmstripState, Fixed, Level, LineChart, Menu,
-    MenuItem, Placement, Readout, Rgba, Scaling, SecretHandle, Series, Sparkline, Suggestion, Tab,
-    TabBarStyle, TableColumn, Texture, Tone, TooltipPosition, TransportControls, Ymd,
+    checkerboard, child_window, code_editor, color_field, context_menu, date_field, dialog,
+    disclosure, empty_state, filmstrip, form_group, form_row, form_switch, graph, header_row,
+    hex_view, image_view, labeled, level_meters, line_chart, menu_bar, meter, notice, path_field,
+    pill, player, popover, rename_bar, section, secure_input, segmented, select, settings,
+    shortcut_row, slider, sparkline, split, stat, status_bar, stepper, table, tabs, text_field,
+    toggle, tooltip, trimmed, waveform, Axis, BitBand, FilmstripItem, FilmstripState, Fixed, Level,
+    LineChart, Menu, MenuItem, Placement, Readout, Rgba, Scaling, SecretHandle, Series, Sparkline,
+    Suggestion, Tab, TabBarStyle, TableColumn, Texture, Tone, TooltipPosition, TransportControls,
+    Ymd,
 };
 
 use crate::Msg;
@@ -193,6 +196,88 @@ pub fn signals<'a>(history: &History) -> Element<'a, Msg> {
     .spacing(9)
     .into()
 }
+
+/// What builds what, and the script that says so, with the part the chosen
+/// step comes from marked.
+pub fn diagrams<'a>(script: &'a text_editor::Content) -> Element<'a, Msg> {
+    let palette = tokens();
+    let step = |id, x: f32, y: f32, title: &str, subtitle: &str, time: &str, level: f32| {
+        let tint = mix(palette.success, palette.warn, level * 1.6);
+        Card {
+            id,
+            bounds: Rectangle::new(Point::new(x, y), Size::new(140.0, 86.0)),
+            title: title.into(),
+            subtitle: subtitle.into(),
+            readouts: vec![(time.into(), tint)],
+            badge: None,
+            tint,
+            outline: None,
+            level,
+            faded: false,
+        }
+    };
+    let mut cards = vec![
+        step(0, 80.0, 6.0, "Package", "app.dmg", "2.1 s", 0.05),
+        step(1, 6.0, 134.0, "Compile", "src/**", "41 s", 0.72),
+        step(2, 154.0, 134.0, "Draw icons", "icon.svg", "9.4 s", 0.18),
+    ];
+    cards[1].badge = Some(("cached".into(), palette.success));
+    let flow = |from: usize, to: usize, width: f32, label: &str| Edge {
+        from: Point::new(cards[from].bounds.center_x(), cards[from].bounds.y),
+        to: Point::new(cards[to].bounds.center_x(), cards[to].bounds.y + 86.0),
+        width,
+        color: cards[from].tint,
+        dashed: false,
+        label: Some(label.into()),
+        faded: false,
+    };
+    let edges = vec![flow(1, 0, 5.0, "38 MB"), flow(2, 0, 1.5, "120 kB")];
+    let diagram = graph(cards, edges, Size::new(440.0, 226.0))
+        .selected(Some(1))
+        .on_view(|_| Msg)
+        .on_select(|_| Msg);
+
+    let source = script.text();
+    let ink = |word: &'static str, color| {
+        source.match_indices(word).map(move |(at, word)| Ink {
+            range: at..at + word.len(),
+            color,
+            bold: color == palette.accent,
+        })
+    };
+    let mut inks: Vec<Ink> = ink("step", palette.accent)
+        .chain(ink("needs", palette.accent))
+        .chain(ink("\"src/**\"", palette.warn))
+        .chain(ink("\"icon.svg\"", palette.warn))
+        .collect();
+    inks.sort_by_key(|ink| ink.range.start);
+    let compile = source.find("compile \"").map_or(0..0, |at| at..at + 16);
+    let marks = vec![Mark {
+        range: compile,
+        color: mix(palette.surface, palette.accent, 0.3),
+    }];
+    column![
+        container(diagram).height(226),
+        container(
+            code_editor(script)
+                .inks(inks)
+                .marks(marks)
+                .on_action(|_| Msg)
+        )
+        .height(104)
+        .style(move |_| container::Style {
+            background: Some(palette.surface.into()),
+            border: iced::border::rounded(8).color(palette.hairline).width(1),
+            ..Default::default()
+        }),
+    ]
+    .spacing(12)
+    .into()
+}
+
+/// The script behind [`diagrams`].
+pub const SCRIPT: &str =
+    "step compile \"src/**\"\nstep icons   \"icon.svg\"\nstep package\n    needs compile, icons\n";
 
 /// A sweep rising and falling over a soft floor.
 pub fn sweep() -> History {

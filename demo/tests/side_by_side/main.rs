@@ -53,6 +53,8 @@ pub struct App {
     tab: usize,
     menu: Option<usize>,
     sidebar: f32,
+    look: rime::widgets::graph::View,
+    script: iced::widget::text_editor::Content,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -84,6 +86,9 @@ pub enum Message {
     Query(String),
     Accept(usize),
     Select(usize),
+    Step(Option<usize>),
+    Look(rime::widgets::graph::View),
+    Write(iced::widget::text_editor::Action),
     Flip(usize),
     Play,
     Back,
@@ -147,6 +152,8 @@ impl App {
             tab: 0,
             menu: None,
             sidebar: 120.0,
+            look: Default::default(),
+            script: iced::widget::text_editor::Content::with_text("step compile"),
         }
     }
 }
@@ -283,6 +290,8 @@ fn the_rest_of_the_code_runs() {
         show_hex_view,
         show_bit_grid,
         show_spectrogram,
+        show_graph,
+        show_code_editor,
         show_waveform,
         show_bars,
         show_level_meters,

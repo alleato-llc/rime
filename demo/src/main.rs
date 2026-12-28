@@ -101,6 +101,10 @@ struct Gallery {
     split_width: f32,
     // Which disclosures are folded.
     folded: [bool; 2],
+    // The graph's view and selection, and the editor's text.
+    graph_view: rime::widgets::graph::View,
+    graph_selected: Option<usize>,
+    code: iced::widget::text_editor::Content,
     // The spectrogram's columns, filled once with a made-up sweep.
     history: History,
     // Uploaded once. Building these in `view` would re-upload every frame on
@@ -183,6 +187,73 @@ fn demo_bars() -> Vec<f32> {
         .collect()
 }
 
+/// Three steps of a made-up build.
+fn demo_graph<'a>() -> rime::widgets::Graph<'a, Message> {
+    use rime::widgets::graph::{graph, Card, Edge};
+    let t = theme::tokens();
+    let size = iced::Size::new(190.0, 88.0);
+    let step = |id, x: f32, y: f32, title: &str, time: &str, level: f32, tint| Card {
+        id,
+        bounds: iced::Rectangle::new(iced::Point::new(x, y), size),
+        title: title.into(),
+        subtitle: format!("step {id}"),
+        readouts: vec![(time.into(), tint)],
+        badge: None,
+        tint,
+        outline: None,
+        level,
+        faded: false,
+    };
+    let mut cards = vec![
+        step(0, 125.0, 20.0, "Package", "2.1 s", 0.05, t.success),
+        step(1, 20.0, 168.0, "Compile", "41 s", 0.72, t.danger),
+        step(2, 230.0, 168.0, "Draw icons", "9.4 s", 0.18, t.success),
+    ];
+    cards[1].outline = Some(t.danger);
+    cards[1].badge = Some(("slow".into(), t.danger));
+    cards[2].faded = true;
+    let edges = [(1, 6.0, "38 MB"), (2, 1.5, "120 kB")].map(|(from, width, label)| Edge {
+        from: iced::Point::new(cards[from].bounds.center_x(), cards[from].bounds.y),
+        to: iced::Point::new(cards[0].bounds.center_x(), 108.0),
+        width,
+        color: cards[from].tint,
+        dashed: from == 2,
+        label: Some(label.into()),
+        faded: from == 2,
+    });
+    graph(cards, edges.into(), iced::Size::new(440.0, 276.0))
+}
+
+/// The word before the first space of each line in the accent, and the
+/// second line's rest marked.
+fn demo_code(content: &iced::widget::text_editor::Content) -> Element<'_, Message> {
+    use rime::widgets::code_editor::{code_editor, Ink, Mark};
+    let t = theme::tokens();
+    let text = content.text();
+    let mut start = 0;
+    let (mut inks, mut marks) = (Vec::new(), Vec::new());
+    for (number, line) in text.split('\n').enumerate() {
+        let word = line.find(' ').unwrap_or(line.len());
+        inks.push(Ink {
+            range: start..start + word,
+            color: t.accent,
+            bold: true,
+        });
+        if number == 1 && word < line.len() {
+            marks.push(Mark {
+                range: start + word + 1..start + line.len(),
+                color: t.fill(2.0),
+            });
+        }
+        start += line.len() + 1;
+    }
+    code_editor(content)
+        .inks(inks)
+        .marks(marks)
+        .on_action(Message::Code)
+        .into()
+}
+
 /// A made-up signal for the waveform: two sines beating, a slice each.
 fn demo_wave() -> Vec<(f32, f32)> {
     (0..160)
@@ -238,6 +309,11 @@ impl Gallery {
             volume: 0.6,
             split_width: 160.0,
             folded: [false, true],
+            graph_view: Default::default(),
+            graph_selected: Some(0),
+            code: iced::widget::text_editor::Content::with_text(
+                "step compile\nneeds icons, sources\nstep package",
+            ),
             history: demo_history(),
             frames: demo_frames()
                 .iter()
@@ -272,6 +348,9 @@ enum Message {
     PlayPause,
     SplitDrag(f32),
     Fold(usize),
+    GraphView(rime::widgets::graph::View),
+    GraphSelect(Option<usize>),
+    Code(iced::widget::text_editor::Action),
     Seek(f32),
     Volume(f32),
     Step(i32),
@@ -292,6 +371,9 @@ impl Gallery {
             Message::Name(s) => self.name = s,
             Message::Amount(v) => self.amount = v,
             Message::SplitDrag(width) => self.split_width = width,
+            Message::GraphView(view) => self.graph_view = view,
+            Message::GraphSelect(id) => self.graph_selected = id,
+            Message::Code(action) => self.code.perform(action),
             Message::Fold(i) => self.folded[i] = !self.folded[i],
             Message::GridScrolled(offset) => self.grid_offset = offset,
             Message::GridSelected(row, col, extend) => {
@@ -727,6 +809,21 @@ impl Gallery {
                     ),
                 ]
                 .width(260),
+
+                section("Graph"),
+                caption("Cards joined by curves. Drag or scroll to pan, command and scroll to zoom. A canvas: test it on the GPU."),
+                iced::widget::container(
+                    demo_graph()
+                        .view(self.graph_view)
+                        .on_view(Message::GraphView)
+                        .selected(self.graph_selected)
+                        .on_select(Message::GraphSelect),
+                )
+                .height(260),
+
+                section("Code editor"),
+                caption("iced's text editor with parts of the text coloured and parts marked. The host says which."),
+                iced::widget::container(demo_code(&self.code)).height(90),
 
                 section("Spectrogram"),
                 caption("Columns of levels scrolling in from the right, through a colour map. A GPU shader: blank in software renders."),

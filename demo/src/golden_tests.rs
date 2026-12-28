@@ -24,9 +24,9 @@
 //!   platform would render other glyphs and fail for no real reason.
 //!
 //! One blind spot, the price of the software renderer: it does not draw
-//! `canvas` content faithfully when run headless. The chart and the
-//! transparency chequer come out empty, and the chart's legend text lands out
-//! of place. Those two are pinned as the renderer draws them, not as they
+//! `canvas` content faithfully when run headless. The chart, the graph and the
+//! transparency chequer come out empty, and the text of the first two lands
+//! out of place. Those three are pinned as the renderer draws them, not as they
 //! look in a window, so a change to how they are *painted* is not caught
 //! here. Their layout and everything else is.
 
@@ -42,7 +42,7 @@ use super::*;
 /// Logical size of the render: the gallery's column width, and tall enough to
 /// hold every section without scrolling (anything below the fold would not be
 /// drawn, and so not tested).
-const SIZE: iced::Size = iced::Size::new(760.0, 9300.0);
+const SIZE: iced::Size = iced::Size::new(760.0, 9900.0);
 
 /// The themes pinned. The two macOS palettes use `surface_theme`, as a host
 /// going for the native look would; Dracula is the kit's default, drawn with

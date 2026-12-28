@@ -232,6 +232,9 @@ cargo run -p rime-demo
   of below
 - `toggle` — switch row
 - `stepper` — value, then a joined − | + control
+- `code_editor` — iced's text editor with parts of its text in other colours
+  (`Ink`) and parts marked with a background (`Mark`), given as byte ranges;
+  it scrolls by itself and keeps the caret in sight
 - `rename_bar` — inline "rename this tab" field
 
 ### Layout & surfaces
@@ -283,6 +286,9 @@ cargo run -p rime-demo
 - `tooltip`
 - `shortcut_row` — chord + description reference row
 - `line_chart`
+- `graph` — cards joined by curves, laid out by the caller, that zoom and pan;
+  the caller keeps the `View` (`Fit`, or a zoom about a point), the selected
+  card and the hovered one
 - `grid` — virtualized spreadsheet grid: frozen row/column headers,
   anchor+extent selection rectangles (click, shift-click, drag, or a row
   header, column header or the corner for a whole row, column or sheet),

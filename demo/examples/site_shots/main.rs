@@ -185,6 +185,9 @@ fn panels(mode: Mode, shots: &Path) {
 
     shoot("records", "Files", PADDING, None, screens::records());
     shoot("figures", "Today", PADDING, None, screens::figures());
+    let script = text_editor::Content::with_text(screens::SCRIPT);
+    let diagrams = screens::diagrams(&script);
+    shoot("diagrams", "Build", PADDING, None, diagrams);
     shoot("bytes", "Inspector", PADDING, None, screens::bytes());
 
     let signals = screens::signals(&history);
