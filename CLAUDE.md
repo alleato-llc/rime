@@ -31,10 +31,10 @@ text helpers (`grouped`, `hex_dump`).
   channel (`enter`/`scope` set it, `tokens()` reads it — a thread-local, because
   `view()` is synchronous and single-threaded), built-in palettes
   (`DRACULA`/`GITHUB`, plus `MACOS_LIGHT`/`MACOS_DARK` with
-  `Palette::surface_theme` for a native macOS look), `Appearance` + `Accent` (the one macOS look the apps share: System/Light/Dark over `MACOS_LIGHT`/`MACOS_DARK`, with an accent colour; what an app offers instead of the catalog), `ThemeChoice`, parameterized persistence (`load`/`save`
+  `Palette::surface_theme` for a native macOS look), `Appearance` + `Accent` (the one macOS look the apps share: System/Light/Dark over `MACOS_LIGHT`/`MACOS_DARK`, with an accent colour; what an app offers instead of the catalog), the retro palettes and `Chrome` (the *shape* of controls, a second channel beside the palette: `Chrome::SOFT` by default, frames or bevels and a painted title bar for the retro themes; `enter_chrome` sets it, `chrome()` reads it at build time), `BuiltinTheme` (the catalog as values: an app lists the ones it offers and never loops over the catalog for its picker), `ThemeChoice`, parameterized persistence (`load`/`save`
   take the path — the *host* owns where), and the style functions
   (`rounded`/`input_style`/`pick_style`/`editor_style`). Split across
-  `theme/{mod,palettes,style,registry}.rs`. `theme` also carries the domain-free
+  `theme/{mod,palettes,chrome,builtin,style,registry}.rs`. `theme` also carries the domain-free
   theming *machinery* a multi-theme app needs: `parse_color`/`color_hex`,
   `Palette::color`/`set` + `PALETTE_KEYS`, the derived fills every control shares
   (`Palette::fill`/`raised`/`is_dark`, `mix`, `on_fill`: use these rather than
@@ -45,7 +45,7 @@ text helpers (`grouped`, `hex_dump`).
 - `widgets` — one primitive per file (`button`, `card`, `input`, `pill`, `stat`,
   `status_bar`, `field`/`labeled`, `segmented`, `path_field`, `meter`, `header`, `section`, `chart`/`line_chart`,
   `select`, `slider`, `color_field`, `tooltip`, `toggle`, `stepper`, `modal`, `dialog`,
-  `banner`, `context_menu`, `menu` (`menu_bar` / `menu_bar_with_trailing` + `Submenu`
+  `banner`, `edge` (`edged`: the active chrome's bevel around anything; nothing at all in the house look), `context_menu`, `menu` (`menu_bar` / `menu_bar_with_trailing` + `Submenu`
   flyouts), `tabs`, `settings`, `split` (two panes and a draggable divider; the host owns the size), `board` (children on a grid of weighted rows and columns, each spanning cells; `editing` freezes them and reports `Edit`s: a child moved or spanned, the shares of rows or columns, a menu asked for; the host decides and passes the arrangement back), `table` (a virtualized list of records; fixed columns resize by dragging their header edge, reported through `on_resize`/`on_resize_end`, the widths the host's; rows drag to a new place, reported through `on_move(from, to)`, the order the host's), `disclosure` (a heading that folds its content), `child_window` (a window of the app over it: the title bar's strip, a toolbar, a body; for settings and inspectors), `form` (`form_group`/`form_row`/`form_switch`: labels beside controls in rounded groups), `spectrogram` (a scrolling heat map drawn by a GPU shader from a host-owned `History` ring; blank in software renders), `bars` (a level per band, now, coloured by height through a `Gradient`), `waveform` (a signal's low and high per slice about a centre line), `level_meter` (`level_meters`: a bar per channel with a peak mark; the three are canvases, tested on the GPU in `rime/tests/signal_visuals.rs`), `graph` (cards joined by curves, laid out by the host, that zoom and pan; the host keeps the `View`; a canvas, tested on the GPU in `rime/tests/graph.rs`), `code_editor` (iced's `text_editor` at full height inside a window of its own that scrolls, because only then is the place of a `Mark` known; the host passes colours and marks as byte ranges), `grid` (virtualized spreadsheet — a custom advanced
   `Widget`: frozen headers, selection rects, per-cell `Element` overlays, per-column
   widths + resize-drag), `bit_grid` (bit editor), `autocomplete` (`autocomplete_field`
@@ -93,15 +93,15 @@ cargo run -p rime-demo                       # the only real visual check
 ```
 
 Visual *judgment* can't be automated, so `rime-demo` (the `demo/` crate) — every
-component on one screen, with a theme toggle — *is* the visual test. Any new or changed
-component must appear there, and must re-color correctly when the theme is toggled
-(proof no hardcoded color leaked). `RIME_DEMO_SHOT=<path> cargo run -p rime-demo`
+component on one screen, with a theme picker — *is* the visual test. Any new or changed
+component must appear there, and must re-color correctly in another theme
+(proof no hardcoded color leaked) and take a retro one's shape. `RIME_DEMO_SHOT=<path> cargo run -p rime-demo`
 captures it to a PNG without a display for mechanical regression diffing, but
 doesn't replace looking at it.
 
 ## Golden images
 
-`demo/src/golden_tests.rs` renders the whole gallery headlessly in three
+`demo/src/golden_tests.rs` renders the whole gallery headlessly in six
 themes and compares it, pixel for pixel, with `demo/golden/*.png`. It is what
 catches an unintended change to how a component looks. When it fails it writes
 `<name>.actual.png` beside the golden and reports how many pixels differ and
@@ -124,7 +124,7 @@ overlays, `demo/src/windowing.rs` (its own state and messages, with behaviour
 tests beside it). The gallery's test runs on macOS only (a few gallery glyphs fall back to system fonts) and on
 iced's software renderer, which does not paint `canvas` content faithfully, so
 the chart and the transparency chequer are not really covered. It takes about
-30 seconds; the workspace `Cargo.toml` optimizes the rasterizing crates so it
+15 seconds, the themes drawn on a thread each; the workspace `Cargo.toml` optimizes the rasterizing crates so it
 is not a minute. A new component must still be added to the gallery, and now
 that also means regenerating the goldens.
 

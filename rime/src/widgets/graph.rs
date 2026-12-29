@@ -33,7 +33,7 @@ use iced::{
 
 use super::button;
 use super::table::{fit_at, width_at};
-use crate::theme::{self, mix, tokens, Palette};
+use crate::theme::{self, chrome, mix, tokens, Chrome, Palette};
 use crate::typography::{self, fonts, Fonts};
 
 /// The least and the most a graph can be zoomed.
@@ -216,9 +216,10 @@ impl<'a, M: Clone + 'a> From<Graph<'a, M>> for Element<'a, M> {
         let scene = Rc::new(scene);
         // The contents are built during layout, when the host's scopes have
         // closed, so they are opened again with what was in force here.
-        let (palette, fonts) = (tokens(), fonts());
+        let (palette, shape, fonts) = (tokens(), chrome(), fonts());
         responsive(move |pane| {
             let _palette = theme::enter(palette);
+            let _chrome = theme::enter_chrome(shape);
             let _fonts = typography::enter(fonts);
             let (zoom, center) = view.resolve(scene.size, pane);
             let canvas = iced::widget::canvas(Painter {
@@ -229,6 +230,7 @@ impl<'a, M: Clone + 'a> From<Graph<'a, M>> for Element<'a, M> {
                 hovered,
                 on: on.clone(),
                 palette,
+                chrome: shape,
                 fonts,
             })
             .width(Length::Fill)
@@ -259,7 +261,7 @@ fn controls<'a, M: Clone + 'a>(
             center,
         })
     };
-    let palette = tokens();
+    let (palette, corner) = (tokens(), chrome().corner(8.0));
     let percent = format!("{:.0}%", zoom * 100.0);
     container(
         row![
@@ -273,26 +275,28 @@ fn controls<'a, M: Clone + 'a>(
     .padding([2, 6])
     .style(move |_| container::Style {
         background: Some(palette.surface.into()),
-        border: iced::border::rounded(8).color(palette.hairline).width(1),
+        border: iced::border::rounded(corner)
+            .color(palette.hairline)
+            .width(1),
         ..Default::default()
     })
     .into()
 }
 
 /// The left edge of a card, which is narrower than its corners are round.
-fn stripe(card: Rectangle) -> Path {
+fn stripe(card: Rectangle, radius: f32) -> Path {
     let (left, right) = (card.x, card.x + STRIPE);
     let (top, bottom) = (card.y, card.y + card.height);
     // Where the corner's circle is `STRIPE` in, and where the tangent there
     // meets the card's side, both from the card's top.
-    let across = RADIUS - STRIPE;
-    let up = (RADIUS * RADIUS - across * across).sqrt();
-    let edge = RADIUS - up;
+    let across = radius - STRIPE;
+    let up = (radius * radius - across * across).sqrt();
+    let edge = radius - up;
     let bend = edge + STRIPE * across / up;
     Path::new(|path| {
         path.move_to(Point::new(right, top + edge));
-        path.quadratic_curve_to(Point::new(left, top + bend), Point::new(left, top + RADIUS));
-        path.line_to(Point::new(left, bottom - RADIUS));
+        path.quadratic_curve_to(Point::new(left, top + bend), Point::new(left, top + radius));
+        path.line_to(Point::new(left, bottom - radius));
         path.quadratic_curve_to(
             Point::new(left, bottom - bend),
             Point::new(right, bottom - edge),
@@ -309,6 +313,7 @@ struct Painter<'a, M> {
     hovered: Option<usize>,
     on: Handlers<'a, M>,
     palette: Palette,
+    chrome: Chrome,
     fonts: Fonts,
 }
 
@@ -561,14 +566,27 @@ impl<M> Painter<'_, M> {
             self.hovered == Some(card.id),
         );
 
-        let body = Path::rounded_rectangle(bounds.position(), bounds.size(), RADIUS.into());
+        // A corner as tight as the stripe is wide has nothing to follow: the
+        // stripe is a plain bar.
+        let radius = self.chrome.corner(RADIUS);
+        let (body, edge) = if radius > STRIPE {
+            (
+                Path::rounded_rectangle(bounds.position(), bounds.size(), radius.into()),
+                stripe(bounds, radius),
+            )
+        } else {
+            (
+                Path::rectangle(bounds.position(), bounds.size()),
+                Path::rectangle(bounds.position(), iced::Size::new(STRIPE, bounds.height)),
+            )
+        };
         let fill = if is_selected || is_hovered {
             palette.raised()
         } else {
             palette.surface
         };
         frame.fill(&body, shade(fill));
-        frame.fill(&stripe(bounds), shade(card.tint));
+        frame.fill(&edge, shade(card.tint));
         let (outline, width) = match (is_selected, card.outline) {
             (true, _) => (palette.accent, 2.5),
             (false, Some(color)) => (shade(color), 1.5),

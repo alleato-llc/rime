@@ -5,14 +5,15 @@
 //! cargo run --example gallery
 //! ```
 //!
-//! Toggle the theme to confirm every component re-colors from the palette alone.
+//! Pick another theme to confirm every component re-colors from the palette and
+//! takes the chrome's shape.
 
 mod shot;
 mod windowing;
 
 use iced::widget::{column, container, row, Space};
 use iced::{Element, Length, Point, Theme, Vector};
-use rime::theme::{self, ThemeChoice};
+use rime::theme::{self, BuiltinTheme};
 use rime::widgets::spectrogram::{spectrogram, Gradient, History};
 use rime::widgets::{
     autocomplete_field, bit_grid, button, caption, card, checkerboard, context_menu, filmstrip,
@@ -58,12 +59,15 @@ fn completions(prefix: &str) -> Vec<Suggestion> {
         .collect()
 }
 
+/// The themes the gallery offers. An app lists the few it wants people to pick
+/// from; the gallery is where rime itself is looked at, so it offers them all.
+const OFFERED: &[BuiltinTheme] = BuiltinTheme::ALL;
+
 #[derive(Default)]
 struct Gallery {
-    choice: ThemeChoice,
-    /// A catalog theme named by `RIME_DEMO_THEME`, overriding the dark/light
-    /// toggle so any built-in palette can be reviewed (see `shot.rs`).
-    named: Option<(&'static str, theme::Palette)>,
+    /// The theme picked (`RIME_DEMO_THEME` names the one to start in, see
+    /// `shot.rs`), or the first offered.
+    picked: Option<BuiltinTheme>,
     /// `RIME_DEMO_SURFACE`: build the iced theme with `surface_theme`.
     on_surface: bool,
     name: String,
@@ -295,12 +299,9 @@ impl Gallery {
             menu_open: std::env::var("RIME_DEMO_SHOT_MENU").is_ok(),
             submenu_expanded: std::env::var("RIME_DEMO_SHOT_MENU").is_ok(),
             shot: shot::configure(),
-            named: std::env::var("RIME_DEMO_THEME").ok().and_then(|want| {
-                theme::builtin_themes()
-                    .iter()
-                    .find(|(name, _, _)| *name == want)
-                    .map(|(name, palette, _)| (*name, *palette))
-            }),
+            picked: std::env::var("RIME_DEMO_THEME")
+                .ok()
+                .map(|name| BuiltinTheme::saved(&name, OFFERED)),
             on_surface: std::env::var_os("RIME_DEMO_SURFACE").is_some(),
             // Not the first frame, so the strip shows the accent outline and the
             // tinted fill landing on different cells.
@@ -329,7 +330,7 @@ impl Gallery {
 
 #[derive(Debug, Clone)]
 enum Message {
-    ToggleTheme,
+    Theme(BuiltinTheme),
     Name(String),
     Amount(f32),
     GridScrolled(Vector),
@@ -367,7 +368,7 @@ enum Message {
 impl Gallery {
     fn update(&mut self, message: Message) -> iced::Task<Message> {
         match message {
-            Message::ToggleTheme => self.choice = self.choice.toggled(),
+            Message::Theme(theme) => self.picked = Some(theme),
             Message::Name(s) => self.name = s,
             Message::Amount(v) => self.amount = v,
             Message::SplitDrag(width) => self.split_width = width,
@@ -444,11 +445,17 @@ impl Gallery {
     }
 
     fn theme(&self) -> Theme {
-        match self.named {
-            Some((name, palette)) if self.on_surface => palette.surface_theme(name),
-            Some((name, palette)) => palette.iced_theme(name),
-            None => self.choice.theme(),
+        let theme = self.look();
+        if self.on_surface {
+            theme.palette().surface_theme(theme.name())
+        } else {
+            theme.iced_theme()
         }
+    }
+
+    /// The theme in force.
+    fn look(&self) -> BuiltinTheme {
+        self.picked.unwrap_or(OFFERED[0])
     }
 
     fn view(&self) -> Element<'_, Message> {
@@ -465,14 +472,19 @@ impl Gallery {
                     .warn(strip_badges[index] != "40")
             })
             .collect();
-        // Open the palette once for the whole render pass.
-        let palette = self.named.map_or_else(|| self.choice.palette(), |(_, p)| p);
-        let _scope = theme::enter(palette);
+        // Open the theme, its palette and its chrome, once for the whole
+        // render pass.
+        let palette = self.look().palette();
+        let _scope = self.look().enter();
         let t = theme::tokens();
 
         let body = card(
             column![
                 header_row("rime gallery", "every component, one screen"),
+                labeled(
+                    "Theme",
+                    select(OFFERED, Some(self.look()), Message::Theme).width(220),
+                ),
                 section("Buttons"),
                 row![
                     button::primary("Primary", Message::Noop),
@@ -868,7 +880,6 @@ impl Gallery {
                 caption("Open a right-click menu whose \"More…\" row flies out a submenu."),
                 button::secondary("Open context menu", Message::OpenMenu),
                 Space::new().height(8),
-                button::secondary("Toggle theme", Message::ToggleTheme),
             ]
             .spacing(16),
         );

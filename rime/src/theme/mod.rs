@@ -11,6 +11,9 @@
 //! which one is active, and decide where the choice persists ([`load`]/[`save`]).
 //! The token *vocabulary* (the nine [`Palette`] fields) is fixed: that is exactly
 //! what lets a component render correctly under any palette.
+//!
+//! Beside the colors there is the [`Chrome`], the *shape* of the controls: the
+//! house look unless a host opens another, as the retro themes ask for.
 
 use std::cell::Cell;
 use std::path::Path;
@@ -18,17 +21,26 @@ use std::path::Path;
 use iced::{Color, Theme};
 
 mod appearance;
+mod builtin;
+mod chrome;
 mod palettes;
 mod registry;
 mod style;
 
 pub use appearance::{Accent, Appearance};
+pub use builtin::{BuiltinTheme, ThemeScope};
+pub use chrome::{chrome, enter_chrome, Bevel, Chrome, ChromeScope, Edges, Frame, TitlePaint};
 pub use palettes::{
     builtin_themes, DRACULA, GITHUB, GRUVBOX_DARK, MACOS_DARK, MACOS_LIGHT, NEON_NIGHTS, NORD,
-    PHOSPHOR, SOLARIZED_DARK, SOLARIZED_LIGHT,
+    PHOSPHOR, SOLARIZED_DARK, SOLARIZED_LIGHT, SYSTEM_7, SYSTEM_7_CHROME, WINDOWS_7_CLASSIC,
+    WINDOWS_7_CLASSIC_CHROME, WINDOWS_95, WINDOWS_95_CHROME, WINDOWS_98, WINDOWS_98_CHROME,
+    WINDOWS_XP, WINDOWS_XP_CHROME, WINDOWS_XP_CLASSIC, WINDOWS_XP_CLASSIC_CHROME,
 };
 pub use registry::{NamedTheme, ThemeRegistry};
-pub use style::{editor_style, input_style, mix, on_fill, pick_style, rounded};
+pub(crate) use style::menu_row;
+pub use style::{
+    dropdown_style, editor_style, field_style, input_style, mix, on_fill, pick_style, rounded,
+};
 
 /// The nine semantic colors every component draws with — one coherent set per
 /// theme. The built-in iced widgets (buttons, inputs, scrollbars) follow the

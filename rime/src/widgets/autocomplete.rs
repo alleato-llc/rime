@@ -23,7 +23,8 @@ use crate::typography::text;
 use iced::widget::{button, column, container, row, text_input, Space};
 use iced::{Border, Color, Element, Length};
 
-use crate::theme::{input_style, tokens};
+use super::edge::{edged, Surface};
+use crate::theme::{chrome, field_style, tokens};
 
 const POPUP_MAX_ROWS: usize = 8;
 const ROW_RADIUS: f32 = 4.0;
@@ -82,15 +83,16 @@ pub fn autocomplete_field<'a, M: Clone + 'a>(
     let field = text_input(placeholder, value)
         .on_input(on_input)
         .padding([8, 10])
-        .style(input_style);
+        .style(field_style(chrome()));
     let field = match crate::typography::fonts().body {
         Some(font) => field.font(font),
         None => field,
     };
 
+    let field = edged(field, Surface::Sunken);
     match suggestion_list(suggestions, highlighted, on_accept) {
         Some(popup) => column![field, popup].spacing(4).into(),
-        None => field.into(),
+        None => field,
     }
 }
 
@@ -110,7 +112,14 @@ pub fn suggestion_list<'a, M: Clone + 'a>(
     if suggestions.is_empty() {
         return None;
     }
-    let palette = tokens();
+    let (palette, c) = (tokens(), chrome());
+
+    // The retro palettes' one gray leaves `surface` nothing to show against.
+    let hover = if c.is_soft() {
+        palette.surface
+    } else {
+        palette.fill(1.0)
+    };
 
     let mut list = column![].spacing(1).padding(4);
     for (index, suggestion) in suggestions.into_iter().take(POPUP_MAX_ROWS).enumerate() {
@@ -138,7 +147,7 @@ pub fn suggestion_list<'a, M: Clone + 'a>(
                     let background = if is_highlighted {
                         Some(palette.accent.into())
                     } else if hovered {
-                        Some(palette.surface.into())
+                        Some(hover.into())
                     } else {
                         Some(Color::TRANSPARENT.into())
                     };
@@ -150,7 +159,7 @@ pub fn suggestion_list<'a, M: Clone + 'a>(
                             palette.ink
                         },
                         border: Border {
-                            radius: ROW_RADIUS.into(),
+                            radius: c.corner(ROW_RADIUS).into(),
                             ..Border::default()
                         },
                         ..button::Style::default()
@@ -159,18 +168,18 @@ pub fn suggestion_list<'a, M: Clone + 'a>(
         );
     }
 
-    Some(
+    Some(edged(
         container(list)
             .width(Length::Fill)
             .style(move |_theme| container::Style {
                 background: Some(palette.surface.into()),
-                border: Border {
+                border: c.border(Border {
                     color: palette.hairline,
                     width: 1.0,
                     radius: 6.0.into(),
-                },
+                }),
                 ..container::Style::default()
-            })
-            .into(),
-    )
+            }),
+        Surface::Raised,
+    ))
 }

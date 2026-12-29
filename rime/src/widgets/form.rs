@@ -18,8 +18,9 @@ use crate::typography::text;
 use iced::widget::{column, container, row, Space};
 use iced::{Alignment, Border, Element, Length};
 
+use super::edge::{edged, Surface};
 use super::toggle;
-use crate::theme::tokens;
+use crate::theme::{chrome, tokens};
 
 /// How wide a row's control is, so the controls of a group line up.
 pub const CONTROL_WIDTH: f32 = 220.0;
@@ -90,7 +91,7 @@ pub fn form_switch<'a, M: Clone + 'a>(label: &str, on: bool, on_toggle: M) -> El
 /// A group of `rows` in a rounded box, a line between each two, under
 /// `caption` when there is one.
 pub fn form_group<'a, M: 'a>(caption: Option<&str>, rows: Vec<Element<'a, M>>) -> Element<'a, M> {
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
     let hairline = p.hairline;
     let mut list = column![];
     for (i, r) in rows.into_iter().enumerate() {
@@ -113,13 +114,14 @@ pub fn form_group<'a, M: 'a>(caption: Option<&str>, rows: Vec<Element<'a, M>>) -
         .width(Length::Fill)
         .style(move |_| container::Style {
             background: Some(p.surface.into()),
-            border: Border {
+            border: c.border(Border {
                 color: p.hairline,
                 width: 1.0,
                 radius: RADIUS.into(),
-            },
+            }),
             ..container::Style::default()
         });
+    let group = edged(group, Surface::Etched);
     match caption {
         Some(caption) => column![
             container(text(caption.to_string()).size(12).color(p.muted))
@@ -129,6 +131,6 @@ pub fn form_group<'a, M: 'a>(caption: Option<&str>, rows: Vec<Element<'a, M>>) -
         .spacing(6)
         .width(Length::Fill)
         .into(),
-        None => group.into(),
+        None => group,
     }
 }

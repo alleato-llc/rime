@@ -11,7 +11,8 @@ use std::borrow::Borrow;
 use iced::widget::{container, opaque, pick_list, stack, PickList, Space};
 use iced::{Alignment, Border, Element, Length, Padding, Pixels, Theme};
 
-use crate::theme::{on_fill, pick_style, tokens};
+use super::edge::{edged, Surface};
+use crate::theme::{chrome, dropdown_style, on_fill, tokens, Edges};
 
 /// Side of the square cap, in logical pixels.
 const CAP: f32 = 18.0;
@@ -72,7 +73,7 @@ where
             left: 10.0,
             right: CAP + CAP_INSET * 2.0,
         })
-        .style(pick_style);
+        .style(dropdown_style(chrome()));
     let list = match crate::typography::fonts().body {
         Some(font) => list.font(font),
         None => list,
@@ -125,12 +126,17 @@ where
     M: Clone + 'a,
 {
     fn from(select: Select<'a, T, L, V, M>) -> Self {
-        let p = tokens();
+        let (p, c) = (tokens(), chrome());
         let disabled = select.disabled;
         let (cap_fill, chevrons) = if disabled {
             (p.fill(2.6), p.muted)
         } else {
             (p.accent, on_fill(p.accent))
+        };
+        // Under a bevel the cap is a small push button, gray like the others.
+        let (cap_fill, chevrons) = match c.edges {
+            Edges::Bevel(bevel) => (bevel.face, if disabled { p.muted } else { p.ink }),
+            _ => (cap_fill, chevrons),
         };
         // The glyph's text box is the cap's own width with the glyph centred
         // in it, so the chevrons stay centred whatever size they are drawn at.
@@ -146,7 +152,7 @@ where
         .style(move |_theme| container::Style {
             background: Some(cap_fill.into()),
             border: Border {
-                radius: 5.0.into(),
+                radius: c.corner(5.0).into(),
                 ..Border::default()
             },
             ..container::Style::default()
@@ -164,12 +170,12 @@ where
         if disabled {
             list = list.style(move |theme, _status| pick_list::Style {
                 text_color: p.muted,
-                ..pick_style(theme, pick_list::Status::Active)
+                ..dropdown_style(c)(theme, pick_list::Status::Active)
             });
         }
         let mut layers = stack![
             list,
-            container(cap)
+            container(edged(cap, Surface::Raised))
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .align_x(Alignment::End)
@@ -183,6 +189,6 @@ where
                 Space::new().width(Length::Fill).height(Length::Fill),
             ));
         }
-        layers.width(select.width).into()
+        edged(layers.width(select.width), Surface::Sunken)
     }
 }

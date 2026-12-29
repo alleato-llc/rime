@@ -11,7 +11,7 @@
 //!   exit, as soon as the first frame after window-open paints (i.e. exactly
 //!   what a human sees on launch, before ever touching the window).
 //! - `RIME_DEMO_THEME=<name>` — show a catalog theme by name (e.g. `macOS
-//!   Light`) instead of the dark/light toggle's two.
+//!   Light`) instead of the first.
 //! - `RIME_DEMO_SURFACE=1` — build that theme with `Palette::surface_theme`.
 //! - `RIME_DEMO_SHOT_SIZE=<w>x<h>` — window size, to fit more of the gallery
 //!   into one capture.

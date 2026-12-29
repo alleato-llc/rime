@@ -153,6 +153,8 @@ pub struct Board<'a, M> {
     editing: bool,
     on_edit: Option<EditFn<'a, M>>,
     palette: crate::theme::Palette,
+    /// The corners of what editing draws over the children.
+    corner: f32,
     gap: f32,
     /// Per row: whether it is flat.
     flat: Vec<bool>,
@@ -176,6 +178,7 @@ pub fn board<'a, M: 'a>(
         editing: false,
         on_edit: None,
         palette: tokens(),
+        corner: crate::theme::chrome().corner(4.0),
         gap: GAP,
         flat: Vec::new(),
         own: Vec::new(),
@@ -274,6 +277,7 @@ pub fn area_styled(
         editing: false,
         on_edit: None,
         palette: crate::theme::DRACULA,
+        corner: 4.0,
         gap,
         flat: flat.to_vec(),
         own: own.to_vec(),
@@ -776,7 +780,7 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                         a: 0.05,
                         ..p.accent
                     };
-                    quad(renderer, cell, lit, p.muted, 1.0);
+                    quad(renderer, self.corner, cell, lit, p.muted, 1.0);
                     let arm = (cell.width.min(cell.height) / 4.0).clamp(4.0, 12.0);
                     let centre = cell.center();
                     for (w, h) in [(arm * 2.0, 2.0), (2.0, arm * 2.0)] {
@@ -786,7 +790,7 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                             width: w,
                             height: h,
                         };
-                        quad(renderer, bar, p.muted, Color::TRANSPARENT, 0.0);
+                        quad(renderer, self.corner, bar, p.muted, Color::TRANSPARENT, 0.0);
                     }
                 }
             }
@@ -797,7 +801,7 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
             };
             for placement in &self.placements {
                 let r = shift(self.rect(local, placement));
-                quad(renderer, r, tint, p.accent, 2.0);
+                quad(renderer, self.corner, r, tint, p.accent, 2.0);
                 // A handle at each corner: every edge and corner drags.
                 for (x, y) in [
                     (r.x, r.y),
@@ -811,7 +815,14 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                         width: HANDLE,
                         height: HANDLE,
                     };
-                    quad(renderer, handle, p.accent, Color::TRANSPARENT, 0.0);
+                    quad(
+                        renderer,
+                        self.corner,
+                        handle,
+                        p.accent,
+                        Color::TRANSPARENT,
+                        0.0,
+                    );
                 }
             }
             // Where a child being moved would go.
@@ -831,6 +842,7 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
                 ));
                 quad(
                     renderer,
+                    self.corner,
                     cell,
                     Color {
                         a: 0.30,
@@ -862,14 +874,21 @@ impl<M> Widget<M, Theme, Renderer> for Board<'_, M> {
     }
 }
 
-fn quad(renderer: &mut Renderer, bounds: Rectangle, fill: Color, border: Color, width: f32) {
+fn quad(
+    renderer: &mut Renderer,
+    corner: f32,
+    bounds: Rectangle,
+    fill: Color,
+    border: Color,
+    width: f32,
+) {
     renderer.fill_quad(
         renderer::Quad {
             bounds,
             border: Border {
                 color: border,
                 width,
-                radius: 4.0.into(),
+                radius: corner.into(),
             },
             shadow: Shadow::default(),
             snap: true,

@@ -8,7 +8,7 @@ use crate::typography::text;
 use iced::widget::{container, row, slider, Space};
 use iced::{Border, Color, Element, Font, Length};
 
-use crate::theme::tokens;
+use crate::theme::{chrome, tokens};
 
 /// A color row for `label`, editing `color`. Moving any channel slider emits
 /// `on_change` with the updated color.
@@ -17,7 +17,7 @@ where
     M: Clone + 'a,
     F: Fn(Color) -> M + Clone + 'a,
 {
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
 
     let swatch = container(
         Space::new()
@@ -27,11 +27,11 @@ where
     .style(move |_| {
         container::Style::default()
             .background(color)
-            .border(Border {
+            .border(c.outline(Border {
                 color: p.hairline,
                 width: 1.0,
                 radius: 4.0.into(),
-            })
+            }))
     });
 
     let channel =
@@ -39,7 +39,9 @@ where
             let oc = on_change.clone();
             row![
                 text(glyph).size(11).color(p.muted),
-                slider(0.0..=255.0, value, move |v| oc(make(color, v))).step(1.0_f32),
+                slider(0.0..=255.0, value, move |v| oc(make(color, v)))
+                    .step(1.0_f32)
+                    .style(super::slider::plain_style(c)),
             ]
             .spacing(4)
             .align_y(iced::Alignment::Center)

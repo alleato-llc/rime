@@ -19,7 +19,8 @@ use crate::typography::{heading, text};
 use iced::widget::{button, column, container, mouse_area, opaque, row, stack, Space};
 use iced::{Border, Element, Length};
 
-use crate::theme::tokens;
+use super::edge::{edged, Surface};
+use crate::theme::{chrome, menu_row, tokens};
 
 /// The bar's height in logical pixels — the host pads its body down by this so the
 /// bar doesn't overlap content.
@@ -300,7 +301,11 @@ pub(crate) fn submenu_flyout<'a, M: Clone + 'a>(
 /// Build a dropdown panel from a slice of items (used for both a top-level menu's
 /// dropdown and a submenu's flyout).
 pub(crate) fn render_panel<'a, M: Clone + 'a>(items: &[Item<M>]) -> Element<'a, M> {
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
+    let row_style = menu_row(p, c);
+    // On a lit row the text must turn light, so there it takes its color from
+    // the row.
+    let inked = |t: iced::widget::Text<'a>, color| if c.is_soft() { t.color(color) } else { t };
     let mut col = column![].spacing(1).padding(PANEL_PAD);
 
     for item in items {
@@ -310,17 +315,17 @@ pub(crate) fn render_panel<'a, M: Clone + 'a>(items: &[Item<M>]) -> Element<'a, 
                 shortcut,
                 on_select,
             } => {
-                let mut line = row![text(label.clone()).size(13).color(p.ink)]
+                let mut line = row![inked(text(label.clone()).size(13), p.ink)]
                     .spacing(16)
                     .padding([0, 4]);
                 if let Some(sc) = shortcut {
                     line = line.push(Space::new().width(Length::Fill));
-                    line = line.push(text(sc.clone()).size(12).color(p.muted));
+                    line = line.push(inked(text(sc.clone()).size(12), p.muted));
                 }
                 col = col.push(
                     button(line)
                         .on_press(on_select.clone())
-                        .style(button::text)
+                        .style(row_style)
                         .padding([5, 8])
                         .width(Length::Fill),
                 );
@@ -329,9 +334,9 @@ pub(crate) fn render_panel<'a, M: Clone + 'a>(items: &[Item<M>]) -> Element<'a, 
                 label, on_hover, ..
             } => {
                 let line = row![
-                    text(label.clone()).size(13).color(p.ink),
+                    inked(text(label.clone()).size(13), p.ink),
                     Space::new().width(Length::Fill),
-                    text("▸").size(12).color(p.muted),
+                    inked(text("▸").size(12), p.muted),
                 ]
                 .spacing(16)
                 .padding([0, 4]);
@@ -339,7 +344,7 @@ pub(crate) fn render_panel<'a, M: Clone + 'a>(items: &[Item<M>]) -> Element<'a, 
                     mouse_area(
                         button(line)
                             .on_press(on_hover.clone())
-                            .style(button::text)
+                            .style(row_style)
                             .padding([5, 8])
                             .width(Length::Fill),
                     )
@@ -363,18 +368,18 @@ pub(crate) fn render_panel<'a, M: Clone + 'a>(items: &[Item<M>]) -> Element<'a, 
         }
     }
 
-    container(col)
+    let panel = container(col)
         .width(Length::Fixed(PANEL_WIDTH))
         .style(move |_| container::Style {
             background: Some(p.surface.into()),
-            border: Border {
+            border: c.border(Border {
                 color: p.hairline,
                 width: 1.0,
                 radius: 8.0.into(),
-            },
+            }),
             ..container::Style::default()
-        })
-        .into()
+        });
+    edged(panel, Surface::Raised)
 }
 
 #[cfg(test)]

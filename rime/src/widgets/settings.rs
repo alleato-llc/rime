@@ -11,7 +11,8 @@ use crate::typography::{heading, text};
 use iced::widget::{button, center, column, container, mouse_area, opaque, row, stack, Space};
 use iced::{Border, Color, Element, Length};
 
-use crate::theme::tokens;
+use super::edge::{edged, Surface};
+use crate::theme::{chrome, on_fill, tokens};
 
 const RAIL_WIDTH: f32 = 168.0;
 // The panel grows with the (resizable) window, capped so it never sprawls on a
@@ -31,7 +32,7 @@ pub fn settings<'a, M: Clone + 'a>(
     footer: Option<Element<'a, M>>,
     on_dismiss: M,
 ) -> Element<'a, M> {
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
 
     // Left rail: one nav button per section, the active one inked on a raised chip.
     // An optional `footer` (e.g. "Edit settings file…") sits pinned at the bottom.
@@ -41,17 +42,22 @@ pub fn settings<'a, M: Clone + 'a>(
         .height(Length::Fill);
     for (i, label) in sections.iter().enumerate() {
         let is_active = i == active;
-        let color = if is_active { p.ink } else { p.muted };
+        // The house look raises a chip; the retro ones lit the row, as any list.
+        let (chip, color) = match (is_active, c.is_soft()) {
+            (true, true) => (Some(p.bg), p.ink),
+            (true, false) => (Some(p.accent), on_fill(p.accent)),
+            (false, _) => (None, p.muted),
+        };
         rail = rail.push(
             button(text(label.to_string()).size(13).color(color))
                 .on_press(on_select(i))
                 .width(Length::Fill)
                 .padding([6, 10])
                 .style(move |_, _| button::Style {
-                    background: is_active.then(|| p.bg.into()),
+                    background: chip.map(Into::into),
                     text_color: color,
                     border: Border {
-                        radius: 6.0.into(),
+                        radius: c.corner(6.0).into(),
                         ..Default::default()
                     },
                     ..Default::default()
@@ -67,11 +73,11 @@ pub fn settings<'a, M: Clone + 'a>(
         .padding(8)
         .style(move |_| container::Style {
             background: Some(p.bg.into()),
-            border: Border {
+            border: c.border(Border {
                 color: p.hairline,
                 width: 1.0,
                 radius: 12.0.into(),
-            },
+            }),
             ..Default::default()
         });
 
@@ -80,24 +86,24 @@ pub fn settings<'a, M: Clone + 'a>(
         .height(Length::Fill)
         .padding(20);
 
-    let panel = container(row![rail, body])
+    let panel = container(row![edged(rail, Surface::Etched), body])
         .width(Length::Fill)
         .height(Length::Fill)
         .max_width(MAX_PANEL_WIDTH)
         .max_height(MAX_PANEL_HEIGHT)
         .style(move |_| container::Style {
             background: Some(p.surface.into()),
-            border: Border {
+            border: c.border(Border {
                 color: p.hairline,
                 width: 1.0,
                 radius: 12.0.into(),
-            },
+            }),
             ..Default::default()
         });
 
     // Center the (capped) panel in the window with a margin, so resizing the
     // window resizes the settings up to the cap.
-    let backdrop = center(opaque(panel))
+    let backdrop = center(opaque(edged(panel, Surface::Raised)))
         .width(Length::Fill)
         .height(Length::Fill)
         .padding(MARGIN)

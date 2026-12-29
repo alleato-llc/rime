@@ -8,7 +8,8 @@ use crate::typography::text;
 use iced::widget::{button, container, Row};
 use iced::{Border, Color, Element, Shadow, Vector};
 
-use crate::theme::tokens;
+use super::edge::{control_border, pressed_edge, Surface};
+use crate::theme::{chrome, on_fill, tokens, Edges};
 
 /// Outer corner radius; the segments inside are inset by [`INSET`].
 const RADIUS: f32 = 8.0;
@@ -41,7 +42,7 @@ where
     V: Copy + PartialEq,
     M: Clone + 'a,
 {
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
     // The lit segment is a raised lozenge on a recessed track, not an accent
     // fill: the control states a setting, it is not a call to action. Light
     // palettes lift the lozenge with a shadow; dark ones lighten it.
@@ -50,51 +51,65 @@ where
     let mut row = Row::new().spacing(2);
     for &(label, value) in options {
         let active = value == selected;
-        row = row.push(
-            button(text(label.to_string()).size(13))
-                .on_press(on_select(value))
-                .padding([4, 14])
-                .style(move |_theme, status| {
-                    let hovered =
-                        matches!(status, button::Status::Hovered | button::Status::Pressed);
-                    button::Style {
-                        background: if active {
-                            Some(lozenge.into())
-                        } else if hovered {
-                            Some(p.fill(1.8).into())
-                        } else {
-                            None
-                        },
-                        text_color: if active || hovered { p.ink } else { p.muted },
-                        border: Border {
-                            radius: (RADIUS - INSET).into(),
-                            ..Border::default()
-                        },
-                        shadow: if active && !dark {
-                            Shadow {
-                                color: Color {
-                                    a: 0.18,
-                                    ..Color::BLACK
-                                },
-                                offset: Vector::new(0.0, 1.0),
-                                blur_radius: 2.5,
-                            }
-                        } else {
-                            Shadow::default()
-                        },
-                        ..button::Style::default()
-                    }
-                }),
-        );
+        let segment = button(text(label.to_string()).size(13))
+            .on_press(on_select(value))
+            .padding([4, 14])
+            .style(move |_theme, status| {
+                let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
+                // Classic Windows shows the choice as a button left
+                // pressed; System 7 inverts it.
+                let (lozenge, lit_ink) = match c.edges {
+                    Edges::Soft => (lozenge, p.ink),
+                    Edges::Bevel(bevel) => (bevel.light, p.ink),
+                    Edges::Frame(frame) if frame.invert => (p.accent, on_fill(p.accent)),
+                    Edges::Frame(frame) => (frame.field, p.ink),
+                };
+                button::Style {
+                    background: if active {
+                        Some(lozenge.into())
+                    } else if hovered {
+                        Some(p.fill(1.8).into())
+                    } else {
+                        None
+                    },
+                    text_color: if active {
+                        lit_ink
+                    } else if hovered {
+                        p.ink
+                    } else {
+                        p.muted
+                    },
+                    border: Border {
+                        radius: c.corner(RADIUS - INSET).into(),
+                        ..Border::default()
+                    },
+                    shadow: if active && !dark && c.is_soft() {
+                        Shadow {
+                            color: Color {
+                                a: 0.18,
+                                ..Color::BLACK
+                            },
+                            offset: Vector::new(0.0, 1.0),
+                            blur_radius: 2.5,
+                        }
+                    } else {
+                        Shadow::default()
+                    },
+                    ..button::Style::default()
+                }
+            });
+        let edge = if active {
+            Surface::Sunken
+        } else {
+            Surface::Raised
+        };
+        row = row.push(pressed_edge(segment, edge, true));
     }
     container(row)
         .padding(INSET)
         .style(move |_theme| container::Style {
             background: Some(p.fill(1.0).into()),
-            border: Border {
-                radius: RADIUS.into(),
-                ..Border::default()
-            },
+            border: control_border(c, p, RADIUS),
             ..container::Style::default()
         })
         .into()

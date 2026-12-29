@@ -5,7 +5,8 @@
 use iced::widget::{center, container, mouse_area, opaque, stack};
 use iced::{Border, Color, Element, Length};
 
-use crate::theme::tokens;
+use super::edge::{edged, Surface};
+use crate::theme::{chrome, tokens};
 
 /// The panel width [`modal`] uses — the alert/confirm shape (title + message +
 /// buttons) that [`dialog`](super::dialog::dialog) is built on.
@@ -32,22 +33,22 @@ pub fn modal_sized<'a, M: Clone + 'a>(
 ) -> Element<'a, M> {
     // Capture the palette now so the draw-time style closures don't read the
     // thread-local after the scope has dropped.
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
 
     let panel = container(content)
         .padding(20)
         .max_width(max_width)
         .style(move |_theme| container::Style {
             background: Some(p.surface.into()),
-            border: Border {
+            border: c.border(Border {
                 color: p.hairline,
                 width: 1.0,
                 radius: 12.0.into(),
-            },
+            }),
             ..container::Style::default()
         });
 
-    let backdrop = center(opaque(panel))
+    let backdrop = center(opaque(edged(panel, Surface::Raised)))
         .width(Length::Fill)
         .height(Length::Fill)
         .style(|_theme| container::Style {

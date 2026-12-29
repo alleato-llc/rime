@@ -3,6 +3,7 @@
 
 use iced::Color;
 
+use super::chrome::{Bevel, Chrome, Edges, Frame, TitlePaint};
 use super::Palette;
 
 /// Dracula (dark) — rime's default.
@@ -144,10 +145,204 @@ pub const PHOSPHOR: Palette = Palette {
     danger: Color::from_rgb8(0xff, 0x5c, 0x5c),
 };
 
+// The retro themes, after RetroUIKit's (`WinTheme` and `MacTheme` in its
+// theme packs): its window background, highlight and shadow become `bg` and
+// `surface`, `accent` and `hairline`, and the rest of its look is the `Chrome`
+// beside each palette.
+//
+// `bg` and `surface` are one color on purpose. Those systems had one gray, and
+// told a panel from its window by the edge. RetroUIKit names no caption or
+// status colors, so those are rime's, dark enough to reach 4.5:1 as text on the
+// gray (a test holds them to it); the systems' own mid-gray captions do not.
+
+/// Windows 95: gray, navy and teal-era bevels. Pairs with
+/// [`WINDOWS_95_CHROME`].
+pub const WINDOWS_95: Palette = Palette {
+    bg: Color::from_rgb8(0xbf, 0xbf, 0xbf),
+    surface: Color::from_rgb8(0xbf, 0xbf, 0xbf),
+    ink: Color::BLACK,
+    muted: Color::from_rgb8(0x4a, 0x4a, 0x4a),
+    hairline: Color::from_rgb8(0x80, 0x80, 0x80),
+    accent: Color::from_rgb8(0x00, 0x00, 0x80),
+    success: Color::from_rgb8(0x00, 0x5a, 0x00),
+    warn: Color::from_rgb8(0x7a, 0x3c, 0x00),
+    danger: Color::from_rgb8(0xa0, 0x00, 0x00),
+};
+
+/// Windows 98: a warmer gray, and a title bar that fades to blue. Pairs with
+/// [`WINDOWS_98_CHROME`].
+pub const WINDOWS_98: Palette = Palette {
+    bg: Color::from_rgb8(0xd4, 0xd0, 0xc8),
+    surface: Color::from_rgb8(0xd4, 0xd0, 0xc8),
+    ink: Color::BLACK,
+    muted: Color::from_rgb8(0x55, 0x55, 0x55),
+    hairline: Color::from_rgb8(0x80, 0x80, 0x80),
+    accent: Color::from_rgb8(0x0a, 0x00, 0x85),
+    success: Color::from_rgb8(0x00, 0x64, 0x00),
+    warn: Color::from_rgb8(0x8a, 0x46, 0x00),
+    danger: Color::from_rgb8(0xb0, 0x00, 0x00),
+};
+
+/// Windows XP (Luna Blue): cream, blue, and rounded. Pairs with
+/// [`WINDOWS_XP_CHROME`].
+pub const WINDOWS_XP: Palette = Palette {
+    bg: Color::from_rgb8(0xed, 0xe8, 0xd6),
+    surface: Color::from_rgb8(0xed, 0xe8, 0xd6),
+    ink: Color::BLACK,
+    muted: Color::from_rgb8(0x60, 0x5d, 0x52),
+    hairline: Color::from_rgb8(0xab, 0xa6, 0x99),
+    accent: Color::from_rgb8(0x30, 0x6b, 0xc4),
+    success: Color::from_rgb8(0x00, 0x64, 0x00),
+    warn: Color::from_rgb8(0x8a, 0x46, 0x00),
+    danger: Color::from_rgb8(0xb0, 0x00, 0x00),
+};
+
+/// Windows XP with the classic look switched on: Luna's colors, 98's bevels.
+/// The palette is [`WINDOWS_XP`]'s; [`WINDOWS_XP_CLASSIC_CHROME`] is the
+/// difference.
+pub const WINDOWS_XP_CLASSIC: Palette = WINDOWS_XP;
+
+/// Windows 7 with the classic look: near-white gray and a softer bevel. Pairs
+/// with [`WINDOWS_7_CLASSIC_CHROME`].
+pub const WINDOWS_7_CLASSIC: Palette = Palette {
+    bg: Color::from_rgb8(0xf0, 0xf0, 0xf0),
+    surface: Color::from_rgb8(0xf0, 0xf0, 0xf0),
+    ink: Color::BLACK,
+    muted: Color::from_rgb8(0x5f, 0x5f, 0x5f),
+    hairline: Color::from_rgb8(0xa1, 0xa1, 0xa1),
+    accent: Color::from_rgb8(0x33, 0x78, 0xc7),
+    success: Color::from_rgb8(0x00, 0x64, 0x00),
+    warn: Color::from_rgb8(0x8a, 0x46, 0x00),
+    danger: Color::from_rgb8(0xb0, 0x00, 0x00),
+};
+
+/// Mac System 7: black on white, 1-bit but for the captions and the three
+/// status colors. Pairs with [`SYSTEM_7_CHROME`].
+pub const SYSTEM_7: Palette = Palette {
+    bg: Color::WHITE,
+    surface: Color::WHITE,
+    ink: Color::BLACK,
+    muted: Color::from_rgb8(0x5a, 0x5a, 0x5a),
+    hairline: Color::BLACK,
+    accent: Color::BLACK,
+    success: Color::from_rgb8(0x00, 0x64, 0x00),
+    warn: Color::from_rgb8(0x8a, 0x46, 0x00),
+    danger: Color::from_rgb8(0xb0, 0x00, 0x00),
+};
+
+/// A bevel's title bar, fading from one blue to another.
+const fn caption(from: Color, to: Color) -> Option<TitlePaint> {
+    Some(TitlePaint {
+        from,
+        to,
+        ink: Color::WHITE,
+        stripes: false,
+    })
+}
+
+/// The bevels of [`WINDOWS_95`].
+pub const WINDOWS_95_CHROME: Chrome = Chrome {
+    edges: Edges::Bevel(Bevel {
+        highlight: Color::WHITE,
+        light: Color::from_rgb8(0xde, 0xde, 0xde),
+        shadow: Color::from_rgb8(0x80, 0x80, 0x80),
+        dark: Color::BLACK,
+        face: Color::from_rgb8(0xbf, 0xbf, 0xbf),
+        field: Color::WHITE,
+    }),
+    title: caption(
+        Color::from_rgb8(0x00, 0x00, 0x80),
+        Color::from_rgb8(0x0f, 0x0f, 0xa1),
+    ),
+};
+
+/// The bevels of [`WINDOWS_98`].
+pub const WINDOWS_98_CHROME: Chrome = Chrome {
+    edges: Edges::Bevel(Bevel {
+        highlight: Color::WHITE,
+        light: Color::from_rgb8(0xe8, 0xe6, 0xe0),
+        shadow: Color::from_rgb8(0x80, 0x80, 0x80),
+        dark: Color::from_rgb8(0x40, 0x40, 0x40),
+        face: Color::from_rgb8(0xd4, 0xd0, 0xc8),
+        field: Color::WHITE,
+    }),
+    title: caption(
+        Color::from_rgb8(0x0a, 0x00, 0x85),
+        Color::from_rgb8(0x0f, 0x52, 0xa1),
+    ),
+};
+
+/// The soft frames of [`WINDOWS_XP`].
+pub const WINDOWS_XP_CHROME: Chrome = Chrome {
+    edges: Edges::Frame(Frame {
+        radius: 8.0,
+        button_radius: 8.0,
+        invert: false,
+        field: Color::WHITE,
+    }),
+    title: caption(
+        Color::from_rgb8(0x00, 0x33, 0xd9),
+        Color::from_rgb8(0x38, 0x7a, 0xeb),
+    ),
+};
+
+/// The bevels of [`WINDOWS_XP_CLASSIC`].
+pub const WINDOWS_XP_CLASSIC_CHROME: Chrome = Chrome {
+    edges: Edges::Bevel(Bevel {
+        highlight: Color::WHITE,
+        light: Color::from_rgb8(0xf5, 0xf2, 0xe8),
+        shadow: Color::from_rgb8(0xab, 0xa6, 0x99),
+        dark: Color::from_rgb8(0x70, 0x6e, 0x66),
+        face: Color::from_rgb8(0xed, 0xe8, 0xd6),
+        field: Color::WHITE,
+    }),
+    title: caption(
+        Color::from_rgb8(0x00, 0x54, 0xc7),
+        Color::from_rgb8(0x59, 0x94, 0xe0),
+    ),
+};
+
+/// The bevels of [`WINDOWS_7_CLASSIC`]. RetroUIKit writes this title in black;
+/// here it is white, which reads better on the blue (6:1 against 3:1).
+pub const WINDOWS_7_CLASSIC_CHROME: Chrome = Chrome {
+    edges: Edges::Bevel(Bevel {
+        highlight: Color::WHITE,
+        light: Color::from_rgb8(0xf7, 0xf7, 0xf7),
+        shadow: Color::from_rgb8(0xa1, 0xa1, 0xa1),
+        dark: Color::from_rgb8(0x69, 0x69, 0x69),
+        face: Color::from_rgb8(0xf0, 0xf0, 0xf0),
+        field: Color::WHITE,
+    }),
+    title: caption(
+        Color::from_rgb8(0x29, 0x61, 0xad),
+        Color::from_rgb8(0x4d, 0x85, 0xcc),
+    ),
+};
+
+/// The black frames, rounded buttons and striped title bar of [`SYSTEM_7`].
+pub const SYSTEM_7_CHROME: Chrome = Chrome {
+    edges: Edges::Frame(Frame {
+        radius: 0.0,
+        button_radius: 8.0,
+        invert: true,
+        field: Color::WHITE,
+    }),
+    title: Some(TitlePaint {
+        from: Color::WHITE,
+        to: Color::WHITE,
+        ink: Color::BLACK,
+        stripes: true,
+    }),
+};
+
 /// The built-in named palettes rime ships, in display order: `(name, palette,
 /// is_dark)`. The single source of truth for the app theme *catalog* — both `tty`
 /// (its theme picker) and fed's `patina` (which adds editor + syntax on top) offer
 /// exactly this set, so the sibling products show the same menu.
+///
+/// The retro ones at the end look their part only with their
+/// [`Chrome`](super::Chrome), which a host opens beside the palette:
+/// `theme::enter_chrome(Chrome::for_theme(name))`.
 pub fn builtin_themes() -> &'static [(&'static str, Palette, bool)] {
     &[
         ("Dracula", DRACULA, true),
@@ -160,5 +355,11 @@ pub fn builtin_themes() -> &'static [(&'static str, Palette, bool)] {
         ("Phosphor", PHOSPHOR, true),
         ("macOS Light", MACOS_LIGHT, false),
         ("macOS Dark", MACOS_DARK, true),
+        ("Windows 95", WINDOWS_95, false),
+        ("Windows 98", WINDOWS_98, false),
+        ("Windows XP", WINDOWS_XP, false),
+        ("Windows XP Classic", WINDOWS_XP_CLASSIC, false),
+        ("Windows 7 Classic", WINDOWS_7_CLASSIC, false),
+        ("System 7", SYSTEM_7, false),
     ]
 }

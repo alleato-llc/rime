@@ -43,6 +43,12 @@ const palettes = [
   "Phosphor",
   "macOS Light",
   "macOS Dark",
+  "Windows 95",
+  "Windows 98",
+  "Windows XP",
+  "Windows XP Classic",
+  "Windows 7 Classic",
+  "System 7",
 ];
 
 // One screen in each pair of fonts.
@@ -414,12 +420,12 @@ const users = [
       <h2>One screen, any palette</h2>
       <p class="sub">
         Components read nine named colors from whichever palette is open, and
-        never hold one of their own. Ten palettes are built in; a palette of
+        never hold one of their own. Sixteen are built in; a palette of
         yours is nine more values.
       </p>
       <PalettePicker client:visible palettes={palettes} initial="Dracula" />
       <p class="fine" style="margin-bottom: 1rem;">
-        This function drew all ten. It asks for the accent or the danger color
+        This function drew all sixteen. It asks for the accent or the danger color
         and does not know which theme it is in.
       </p>
       <pre class="snippet mono"><code>{dashboard}</code></pre>
@@ -561,7 +567,7 @@ const users = [
         </li>
         <li>
           <b>A change in looks has to be accepted.</b> The tests render a
-          gallery of the components in three palettes and compare it with
+          gallery of the components in six themes and compare it with
           committed pictures, pixel for pixel. A difference fails until someone
           looks at it.
         </li>

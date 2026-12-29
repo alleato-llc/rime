@@ -6,7 +6,8 @@ use crate::typography::text;
 use iced::widget::{button, container, row, Space};
 use iced::{Border, Element, Length};
 
-use crate::theme::tokens;
+use super::edge::{control_border, pressed_edge, Surface};
+use crate::theme::{chrome, tokens};
 
 /// Corner radius of the joined control.
 const RADIUS: f32 = 7.0;
@@ -20,18 +21,19 @@ pub fn stepper<'a, M: Clone + 'a>(
     on_dec: M,
     on_inc: M,
 ) -> Element<'a, M> {
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
+    let corner = c.button_corner(RADIUS);
     let half = |glyph: &str, msg: M, left: bool| {
-        button(text(glyph.to_string()).size(15).color(p.ink))
+        let half = button(text(glyph.to_string()).size(15).color(p.ink))
             .on_press(msg)
             .padding([0, 11])
             .style(move |_, status| {
                 let pressed = matches!(status, button::Status::Hovered | button::Status::Pressed);
                 // Round only the outer corners, so the halves meet flat.
                 let radius = if left {
-                    iced::border::Radius::default().left(RADIUS)
+                    iced::border::Radius::default().left(corner)
                 } else {
-                    iced::border::Radius::default().right(RADIUS)
+                    iced::border::Radius::default().right(corner)
                 };
                 button::Style {
                     background: pressed.then(|| p.fill(2.2).into()),
@@ -42,7 +44,8 @@ pub fn stepper<'a, M: Clone + 'a>(
                     },
                     ..Default::default()
                 }
-            })
+            });
+        pressed_edge(half, Surface::Raised, true)
     };
     let divider = container(Space::new().width(1).height(14)).style(move |_| container::Style {
         background: Some(p.fill(3.0).into()),
@@ -53,10 +56,10 @@ pub fn stepper<'a, M: Clone + 'a>(
             .align_y(iced::Alignment::Center),
     )
     .style(move |_| container::Style {
-        background: Some(p.fill(1.4).into()),
+        background: Some(c.face(p.fill(1.4)).into()),
         border: Border {
-            radius: RADIUS.into(),
-            ..Border::default()
+            radius: corner.into(),
+            ..control_border(c, p, 0.0)
         },
         ..Default::default()
     });

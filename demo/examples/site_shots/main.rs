@@ -35,7 +35,7 @@ use iced::font::Weight;
 use iced::widget::{column, container, text_editor};
 use iced::{Element, Font, Length, Point, Size};
 use rime::testing::{gpu_available, simulator_on, Backend};
-use rime::theme::{self, tokens, Palette};
+use rime::theme::{self, tokens, BuiltinTheme, Palette};
 use rime::typography::{self, Fonts};
 use rime::widgets::{title_bar, SecretHandle};
 
@@ -235,14 +235,15 @@ fn main() {
     // `stills` leaves out the recordings, which take most of the time.
     let stills_only = std::env::args().any(|arg| arg == "stills");
 
-    for (name, palette, _) in theme::builtin_themes() {
+    for theme in BuiltinTheme::ALL {
+        let (name, palette) = (theme.name(), theme.palette());
         // `macOS Light` becomes `dashboard-macos-light`; the page builds the
         // same names from its list of palettes.
         let stem = name.to_lowercase().replace(' ', "-");
         let path = shots.join(format!("dashboard-{stem}.png"));
-        let _scope = theme::enter(*palette);
+        let _scope = theme.enter();
         let view = window("Load test", PADDING, Msg, screens::dashboard());
-        draw(&path, (name, *palette), DASHBOARD, None, view);
+        draw(&path, (name, palette), DASHBOARD, None, view);
     }
     for mode in MODES {
         panels(mode, &shots);

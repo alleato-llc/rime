@@ -43,7 +43,7 @@ theme toggle, stylesheet structure and class names).
   enough for resvg (no CSS, no scripts).
 - The palette list in `index.astro` follows `theme::builtin_themes()`. Adding
   a built-in palette means redrawing the pictures and adding its name there,
-  and changing the "ten" in that section's text.
+  and changing the "sixteen" in that section's text.
 
 ## Conventions
 

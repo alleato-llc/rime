@@ -7,6 +7,18 @@ so current work lives under **Unreleased**.
 ## [Unreleased]
 
 ### Added
+- **Six retro themes**: Windows 95, 98, XP, XP Classic and 7 Classic, and
+  System 7, after RetroUIKit's. They join `builtin_themes()`, so an app that
+  loops over the whole catalog now shows them; `BuiltinTheme` is how to list
+  the ones it wants.
+- **`theme::BuiltinTheme`**: the built-in themes as values, so an app declares
+  which it offers (`const OFFERED: &[BuiltinTheme]`), gives that to a `select`,
+  and reads a saved choice back with `saved`, which falls back to the first when
+  the theme is no longer offered. `enter` opens its palette and chrome together.
+- **`theme::Chrome`** and **`theme::enter_chrome`**: the shape of the controls,
+  beside the palette's colors: soft (the default, unchanged), framed or
+  bevelled, with a painted title bar. **`edged`** gives a host's own panels the
+  same edge.
 - **`graph`**: a diagram of cards joined by curves that zooms and pans. The
   caller lays it out and keeps the view, which starts as `View::Fit`. Scroll or
   drag to pan, command and scroll to zoom about the pointer.
@@ -249,6 +261,10 @@ so current work lives under **Unreleased**.
   theme without changing the dark-theme look.
 
 ### Changed
+- **`button::*` and `text_field` return rime's own `Button` and `TextField`**,
+  not iced's, because a bevel is drawn around the widget. They take the same
+  methods and convert into an `Element` the same way; only code that names the
+  iced type changes. Calling `style` on one replaces the chrome's edge too.
 - **Every icon is now horizontally centred in its box.** The icon font's
   left side bearings were all zero while the outlines started 80 to 330 units
   in, and the renderer honours the bearing, so each glyph drew left of centre

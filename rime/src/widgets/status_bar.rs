@@ -7,7 +7,8 @@ use crate::typography::text;
 use iced::widget::{container, row, Space};
 use iced::{Border, Element, Length};
 
-use crate::theme::tokens;
+use super::edge::{edged, Surface};
+use crate::theme::{chrome, tokens};
 
 /// The footer text size — owned here so the footer typography is uniform across
 /// apps (hosts pass strings, not pre-styled text).
@@ -36,18 +37,18 @@ pub fn status_bar<'a, M: 'a>(left: &str, right: &str) -> Element<'a, M> {
 /// text-only [`status_bar`]. [`status_bar`] is the plain-text convenience over
 /// this.
 pub fn status_bar_content<'a, M: 'a>(content: impl Into<Element<'a, M>>) -> Element<'a, M> {
-    let p = tokens();
-    container(content)
+    let (p, c) = (tokens(), chrome());
+    let bar = container(content)
         .padding([7, 14])
         .width(Length::Fill)
         .style(move |_| container::Style {
             background: Some(p.surface.into()),
-            border: Border {
+            border: c.border(Border {
                 color: p.hairline,
                 width: 1.0,
                 ..Default::default()
-            },
+            }),
             ..Default::default()
-        })
-        .into()
+        });
+    edged(bar, Surface::Sunken)
 }

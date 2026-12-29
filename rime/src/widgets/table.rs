@@ -190,7 +190,7 @@ pub fn table<'a, Message>(
         metrics: TableMetrics::default(),
         offset: 0.0,
         selected: None,
-        palette: crate::theme::tokens(),
+        palette: ground(),
         // The typography's fonts, captured now: iced draws later.
         font: crate::typography::fonts().body,
         heading_font: crate::typography::fonts().heading(),
@@ -807,6 +807,16 @@ where
 {
     fn from(table: Table<'a, Message>) -> Self {
         Element::new(table)
+    }
+}
+
+/// The active palette, its `bg` (what the cells are drawn on) the fill the
+/// active chrome gives to what is read: white on a retro window's gray.
+fn ground() -> crate::theme::Palette {
+    let p = crate::theme::tokens();
+    crate::theme::Palette {
+        bg: crate::theme::chrome().field(p.bg),
+        ..p
     }
 }
 

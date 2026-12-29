@@ -9,6 +9,7 @@ use iced::{Border, Color, Element};
 /// the color (usually a [`crate::theme::Palette`] token) so the chip can mean
 /// whatever the screen needs.
 pub fn pill<'a, M: 'a>(label: &str, color: Color) -> Element<'a, M> {
+    let radius = crate::theme::chrome().round(999.0);
     container(
         text(label.to_string())
             .size(12)
@@ -18,7 +19,7 @@ pub fn pill<'a, M: 'a>(label: &str, color: Color) -> Element<'a, M> {
     .style(move |_theme| container::Style {
         background: Some(color.into()),
         border: Border {
-            radius: 999.0.into(),
+            radius: radius.into(),
             ..Border::default()
         },
         ..container::Style::default()

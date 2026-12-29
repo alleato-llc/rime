@@ -140,7 +140,7 @@ fn on_fill_puts_white_on_deep_fills_and_dark_on_bright_ones() {
 }
 
 #[test]
-fn macos_light_status_colors_are_readable_as_text() {
+fn light_status_colors_are_readable_as_text() {
     // rime draws these tokens as text on `surface`; hold them to 4.5:1.
     let lum = |c: Color| {
         let f = |v: f32| {
@@ -160,15 +160,32 @@ fn macos_light_status_colors_are_readable_as_text() {
         };
         (hi + 0.05) / (lo + 0.05)
     };
-    let p = MACOS_LIGHT;
-    for (name, color) in [
-        ("success", p.success),
-        ("warn", p.warn),
-        ("danger", p.danger),
-        ("muted", p.muted),
+    for (theme, p) in [
+        ("macOS Light", MACOS_LIGHT),
+        ("Windows 95", WINDOWS_95),
+        ("Windows 98", WINDOWS_98),
+        ("Windows XP", WINDOWS_XP),
+        ("Windows 7 Classic", WINDOWS_7_CLASSIC),
+        ("System 7", SYSTEM_7),
     ] {
-        let ratio = contrast(color, p.surface);
-        assert!(ratio >= 4.5, "{name} is {ratio:.2}:1 on surface");
+        for (name, color) in [
+            ("success", p.success),
+            ("warn", p.warn),
+            ("danger", p.danger),
+            ("muted", p.muted),
+        ] {
+            let ratio = contrast(color, p.surface);
+            assert!(ratio >= 4.5, "{theme}: {name} is {ratio:.2}:1 on surface");
+        }
+    }
+    // And a title on the bar it is written on, at both ends.
+    for theme in BuiltinTheme::ALL {
+        if let Some(title) = theme.chrome().title {
+            for end in [title.from, title.to] {
+                let ratio = contrast(title.ink, end);
+                assert!(ratio >= 3.0, "{theme}: the title is {ratio:.2}:1");
+            }
+        }
     }
 }
 

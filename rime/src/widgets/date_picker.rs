@@ -8,8 +8,9 @@
 //! the edge. Weeks start on Sunday. The calendar opens in the flow, below
 //! its field, so it is never clipped by a window or sheet.
 
+use super::edge::{control_border, edged, pressed_edge, Surface};
 use crate::icons::glyph;
-use crate::theme::tokens;
+use crate::theme::{chrome, tokens};
 use crate::typography::text;
 use iced::widget::{button, column, container, row, Space};
 use iced::{alignment, Border, Color, Element, Length};
@@ -141,7 +142,7 @@ pub fn calendar<'a, M: Clone + 'a>(
     on_month: impl Fn(i32, u32) -> M + 'a,
     on_pick: impl Fn(Ymd) -> M + 'a,
 ) -> Element<'a, M> {
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
     let (prev, next) = (previous_month(shown), next_month(shown));
     let arrow = |glyph: char, to: (i32, u32)| {
         button(
@@ -156,7 +157,7 @@ pub fn calendar<'a, M: Clone + 'a>(
             background: matches!(status, button::Status::Hovered).then(|| p.fill(1.0).into()),
             text_color: p.ink,
             border: Border {
-                radius: 6.0.into(),
+                radius: c.corner(6.0).into(),
                 ..Border::default()
             },
             ..button::Style::default()
@@ -216,7 +217,7 @@ pub fn calendar<'a, M: Clone + 'a>(
                 },
                 text_color: ink,
                 border: Border {
-                    radius: (CELL / 2.0).into(),
+                    radius: c.round(CELL / 2.0).into(),
                     color: if is_today && !chosen {
                         p.accent
                     } else {
@@ -229,18 +230,16 @@ pub fn calendar<'a, M: Clone + 'a>(
             .into()
         })));
     }
-    container(grid)
-        .padding(8)
-        .style(move |_| container::Style {
-            background: Some(p.surface.into()),
-            border: Border {
-                radius: 10.0.into(),
-                color: p.hairline,
-                width: 1.0,
-            },
-            ..container::Style::default()
-        })
-        .into()
+    let panel = container(grid).padding(8).style(move |_| container::Style {
+        background: Some(p.surface.into()),
+        border: c.border(Border {
+            radius: 10.0.into(),
+            color: p.hairline,
+            width: 1.0,
+        }),
+        ..container::Style::default()
+    });
+    edged(panel, Surface::Raised)
 }
 
 /// A date field: typed into, or (with the button beside it) opened to a
@@ -252,7 +251,7 @@ pub fn date_field<'a, M: Clone + 'a>(
     on_toggle: M,
     calendar: Option<Element<'a, M>>,
 ) -> Element<'a, M> {
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
     let open = calendar.is_some();
     let toggle = button(
         crate::icons::icon(if open {
@@ -275,11 +274,12 @@ pub fn date_field<'a, M: Clone + 'a>(
         ),
         text_color: p.ink,
         border: Border {
-            radius: 6.0.into(),
-            ..Border::default()
+            radius: c.corner(6.0).into(),
+            ..control_border(c, p, 0.0)
         },
         ..button::Style::default()
     });
+    let toggle = pressed_edge(toggle, Surface::Raised, true);
     let line = row![
         super::text_field(placeholder, value, on_input).width(Length::Fill),
         toggle

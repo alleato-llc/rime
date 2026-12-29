@@ -283,7 +283,7 @@ pub fn grid<'a, Message, Theme, Renderer>(
         metrics: Metrics::default(),
         offset: Vector::ZERO,
         selection: None,
-        palette: crate::theme::tokens(),
+        palette: ground(),
         on_scroll: None,
         on_select: None,
         on_activate: None,
@@ -1128,6 +1128,16 @@ fn column_name(mut index: usize) -> String {
     }
     name.reverse();
     String::from_utf8(name).expect("ASCII column name")
+}
+
+/// The active palette, its `bg` (what the cells are drawn on) the fill the
+/// active chrome gives to what is read: white on a retro window's gray.
+fn ground() -> crate::theme::Palette {
+    let p = crate::theme::tokens();
+    crate::theme::Palette {
+        bg: crate::theme::chrome().field(p.bg),
+        ..p
+    }
 }
 
 fn fill<Renderer: renderer::Renderer>(renderer: &mut Renderer, bounds: Rectangle, color: Color) {

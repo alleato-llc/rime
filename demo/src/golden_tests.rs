@@ -46,11 +46,15 @@ const SIZE: iced::Size = iced::Size::new(760.0, 9900.0);
 
 /// The themes pinned. The two macOS palettes use `surface_theme`, as a host
 /// going for the native look would; Dracula is the kit's default, drawn with
-/// the plain `iced_theme`, so both theme constructors are covered.
-const CASES: [(&str, bool); 3] = [
-    ("macOS Light", true),
-    ("macOS Dark", true),
-    ("Dracula", false),
+/// the plain `iced_theme`, so both theme constructors are covered. The retro
+/// three are one of each shape: bevels, soft frames, and hard ones.
+const CASES: [(BuiltinTheme, bool); 6] = [
+    (BuiltinTheme::MacOsLight, true),
+    (BuiltinTheme::MacOsDark, true),
+    (BuiltinTheme::Dracula, false),
+    (BuiltinTheme::Windows95, true),
+    (BuiltinTheme::WindowsXp, true),
+    (BuiltinTheme::System7, true),
 ];
 
 fn golden_dir() -> PathBuf {
@@ -63,14 +67,9 @@ fn stem(theme: &str) -> String {
 }
 
 /// Render the gallery in `theme` and return the pixels (RGBA) and size.
-fn render(theme: &'static str, on_surface: bool) -> Image {
-    let palette = theme::builtin_themes()
-        .iter()
-        .find(|(name, _, _)| *name == theme)
-        .map(|(_, palette, _)| *palette)
-        .unwrap_or_else(|| panic!("{theme} is not a built-in theme"));
+fn render(theme: BuiltinTheme, on_surface: bool) -> Image {
     let mut gallery = Gallery::new();
-    gallery.named = Some((theme, palette));
+    gallery.picked = Some(theme);
     gallery.on_surface = on_surface;
     // The harness seeds these from the environment; pin them so a stray
     // variable cannot change the picture.
@@ -98,21 +97,27 @@ fn render(theme: &'static str, on_surface: bool) -> Image {
     image
 }
 
-// One test for all themes, not one each: the renderer is chosen through a
-// process-wide environment variable, which must be set before any render and
-// must not race another test doing the same.
+// One test for all themes, which draws them at the same time: each on a thread
+// of its own, since the palette and the chrome are the thread's. They all ask for
+// the software renderer, so the process-wide variable that chooses it never
+// changes under one of them.
 #[cfg(target_os = "macos")]
 #[test]
 fn the_gallery_matches_its_golden_images() {
     let update = std::env::var_os("RIME_UPDATE_GOLDENS").is_some();
-    let mut failures = Vec::new();
-
-    for (theme, on_surface) in CASES {
-        let golden = golden_dir().join(format!("{}.png", stem(theme)));
-        if let Err(problem) = testing::check_golden(&golden, &render(theme, on_surface), update) {
-            failures.push(format!("{theme}: {problem}"));
-        }
-    }
+    let check = |(theme, on_surface): (BuiltinTheme, bool)| {
+        let golden = golden_dir().join(format!("{}.png", stem(theme.name())));
+        testing::check_golden(&golden, &render(theme, on_surface), update)
+            .err()
+            .map(|problem| format!("{theme}: {problem}"))
+    };
+    let failures: Vec<String> = std::thread::scope(|scope| {
+        let drawn = CASES.map(|case| scope.spawn(move || check(case)));
+        drawn
+            .into_iter()
+            .filter_map(|thread| thread.join().expect("the gallery renders"))
+            .collect()
+    });
 
     assert!(
         failures.is_empty(),

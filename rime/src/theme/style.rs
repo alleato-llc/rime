@@ -5,33 +5,94 @@
 use iced::widget::{button, pick_list, text_editor, text_input};
 use iced::Theme;
 
+use super::{chrome, Chrome, Edges};
+
 /// The house corner radius, in logical pixels.
 const RADIUS: f32 = 8.0;
 
 /// Wrap a built-in button style so its corners are softly rounded — the one knob
-/// that makes every button feel consistent.
+/// that makes every button feel consistent. The corners are the active
+/// [`Chrome`]'s, read now rather than when iced draws.
 pub fn rounded(
     base: fn(&Theme, button::Status) -> button::Style,
 ) -> impl Fn(&Theme, button::Status) -> button::Style {
+    let radius = chrome().button_corner(RADIUS);
     move |theme, status| {
         let mut s = base(theme, status);
-        s.border.radius = RADIUS.into();
+        s.border.radius = radius.into();
         s
     }
 }
 
-/// A rounded text-input style.
+/// A rounded text-input style. Always the house shape: iced calls it when it
+/// draws, when the active [`Chrome`] can no longer be read. [`field_style`]
+/// follows the chrome.
 pub fn input_style(theme: &Theme, status: text_input::Status) -> text_input::Style {
     let mut s = text_input::default(theme, status);
     s.border.radius = RADIUS.into();
     s
 }
 
-/// A rounded pick-list (dropdown) style.
+/// A rounded pick-list (dropdown) style; like [`input_style`], always the house
+/// shape. [`dropdown_style`] follows the chrome.
 pub fn pick_style(theme: &Theme, status: pick_list::Status) -> pick_list::Style {
     let mut s = pick_list::default(theme, status);
     s.border.radius = RADIUS.into();
     s
+}
+
+/// [`input_style`] in the shape of `chrome`: its corners and its white fill, and
+/// no line of its own under a bevel, which
+/// [`edged`](crate::widgets::edged) draws around it.
+pub fn field_style(
+    chrome: Chrome,
+) -> impl Fn(&Theme, text_input::Status) -> text_input::Style + Copy {
+    move |theme, status| {
+        let mut s = input_style(theme, status);
+        s.border = chrome.border(s.border);
+        if let (false, iced::Background::Color(fill)) = (chrome.is_soft(), s.background) {
+            s.background = chrome.field(fill).into();
+        }
+        s
+    }
+}
+
+/// [`pick_style`] in the shape of `chrome`, as [`field_style`] is for inputs.
+pub fn dropdown_style(
+    chrome: Chrome,
+) -> impl Fn(&Theme, pick_list::Status) -> pick_list::Style + Copy {
+    move |theme, status| {
+        let mut s = pick_style(theme, status);
+        s.border = chrome.border(s.border);
+        if let (false, iced::Background::Color(fill)) = (chrome.is_soft(), s.background) {
+            s.background = chrome.field(fill).into();
+        }
+        s
+    }
+}
+
+/// A row of a menu: the quiet text button of the house look, or, in a retro
+/// chrome, a bar in the accent under the pointer. The row's text must leave its
+/// color to the style, or it will not turn light on the bar.
+pub(crate) fn menu_row(
+    palette: super::Palette,
+    chrome: Chrome,
+) -> impl Fn(&Theme, button::Status) -> button::Style + Copy {
+    move |theme, status| {
+        if chrome.edges == Edges::Soft {
+            return button::text(theme, status);
+        }
+        let lit = matches!(status, button::Status::Hovered | button::Status::Pressed);
+        button::Style {
+            background: lit.then(|| palette.accent.into()),
+            text_color: if lit {
+                on_fill(palette.accent)
+            } else {
+                palette.ink
+            },
+            ..button::Style::default()
+        }
+    }
 }
 
 /// A rounded text-editor style.

@@ -11,7 +11,7 @@ use crate::typography::text;
 use iced::widget::{column, container, mouse_area, row, scrollable, Space};
 use iced::{Border, Element, Length, Padding};
 
-use crate::theme::tokens;
+use crate::theme::{chrome, tokens};
 use crate::widgets::checkerboard;
 use crate::widgets::image_view::{self, Scaling, Texture};
 
@@ -116,7 +116,7 @@ pub fn filmstrip_with<'a, M: 'a + Clone>(
     thumbnail_height: f32,
     scaling: Scaling,
 ) -> Element<'a, M> {
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
 
     if items.is_empty() {
         // center_y sets the height as well as the alignment, so it has to carry
@@ -148,7 +148,7 @@ pub fn filmstrip_with<'a, M: 'a + Clone>(
             border: Border {
                 color: if state.current { p.accent } else { p.hairline },
                 width: if state.current { 2.0 } else { 1.0 },
-                radius: CORNER.into(),
+                radius: c.corner(CORNER).into(),
             },
             ..container::Style::default()
         });
@@ -182,7 +182,7 @@ pub fn filmstrip_with<'a, M: 'a + Clone>(
                     .into()
                 }),
                 border: Border {
-                    radius: (CORNER + 2.0).into(),
+                    radius: c.corner(CORNER + 2.0).into(),
                     ..Border::default()
                 },
                 ..container::Style::default()

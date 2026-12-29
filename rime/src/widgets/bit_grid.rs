@@ -20,7 +20,7 @@ use crate::typography::text;
 use iced::widget::{button, column, container, row, Space};
 use iced::{Border, Color, Element, Length};
 
-use crate::theme::tokens;
+use crate::theme::{chrome, tokens};
 
 const CELL_WIDTH: f32 = 26.0;
 const CELL_HEIGHT: f32 = 30.0;
@@ -88,7 +88,7 @@ pub fn bit_grid<'a, M: Clone + 'a>(
     bands: Vec<BitBand>,
     on_toggle: impl Fn(usize) -> M + Copy + 'a,
 ) -> Element<'a, M> {
-    let palette = tokens();
+    let (palette, c) = (tokens(), chrome());
     let width = bits.len();
 
     // Bit cells + their position labels, high → low, with a gap between nibbles.
@@ -131,7 +131,7 @@ pub fn bit_grid<'a, M: Clone + 'a>(
                     border: Border {
                         color: palette.hairline,
                         width: 1.0,
-                        radius: 4.0.into(),
+                        radius: c.corner(4.0).into(),
                     },
                     ..button::Style::default()
                 }
@@ -163,7 +163,7 @@ pub fn bit_grid<'a, M: Clone + 'a>(
                     .style(move |_theme| container::Style {
                         background: Some(color.into()),
                         border: Border {
-                            radius: 2.0.into(),
+                            radius: c.corner(2.0).into(),
                             ..Border::default()
                         },
                         ..container::Style::default()

@@ -23,6 +23,7 @@ mod context_menu;
 pub mod date_picker;
 mod dialog;
 mod disclosure;
+mod edge;
 mod empty_state;
 mod field;
 pub mod filmstrip;
@@ -78,6 +79,7 @@ pub use context_menu::{context_menu, context_menu_in};
 pub use date_picker::{calendar, date_field, Ymd};
 pub use dialog::dialog;
 pub use disclosure::{disclosure, Disclosure};
+pub use edge::{edged, Surface};
 pub use empty_state::{empty_state, EmptyState};
 pub use field::labeled;
 pub use filmstrip::{filmstrip, filmstrip_with, Item as FilmstripItem, State as FilmstripState};
@@ -93,7 +95,7 @@ pub use hex_view::hex_view;
 pub use image_view::{
     image_view, image_view_actual_size, image_view_fitted, Rgba, Scaling, Texture,
 };
-pub use input::text_field;
+pub use input::{text_field, TextField};
 pub use level_meter::{level_meters, Level};
 pub use menu::{menu_bar, menu_bar_with_trailing, Item as MenuItem, Menu};
 pub use meter::meter;

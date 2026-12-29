@@ -16,7 +16,8 @@ use iced::widget::{
 };
 use iced::{Alignment, Border, Color, Element, Length, Point, Rectangle, Renderer, Size, Theme};
 
-use crate::theme::tokens;
+use super::edge::{control_border, pressed_edge, Surface};
+use crate::theme::{chrome, tokens};
 
 const READOUT_SIZE: f32 = 11.0;
 const SEEK_HEIGHT: f32 = 4.0;
@@ -164,8 +165,10 @@ fn round<'a, M: Clone + 'a>(
     primary: bool,
     on_press: M,
 ) -> Element<'a, M> {
-    let p = tokens();
-    let ink = if primary {
+    let (p, c) = (tokens(), chrome());
+    // Under a bevel every button is the same gray, the main one ringed.
+    let bevelled = matches!(c.edges, crate::theme::Edges::Bevel(_));
+    let ink = if primary && !bevelled {
         crate::theme::on_fill(p.accent)
     } else {
         p.ink
@@ -184,6 +187,7 @@ fn round<'a, M: Clone + 'a>(
                 iced_button::Status::Hovered | iced_button::Status::Pressed
             );
             let background = match (primary, hovered) {
+                _ if bevelled => c.face(p.surface),
                 (true, false) => p.accent,
                 (true, true) => crate::theme::mix(p.accent, p.ink, 0.15),
                 (false, false) => p.fill(1.4),
@@ -193,12 +197,18 @@ fn round<'a, M: Clone + 'a>(
                 background: Some(background.into()),
                 text_color: ink,
                 border: Border {
-                    radius: (size / 2.0).into(),
-                    ..Border::default()
+                    radius: c.round(size / 2.0).into(),
+                    ..control_border(c, p, 0.0)
                 },
                 ..iced_button::Style::default()
             }
         });
+    let edge = if primary {
+        Surface::Default
+    } else {
+        Surface::Raised
+    };
+    let button = pressed_edge(button, edge, true);
     container(button).id(iced::widget::Id::new(id)).into()
 }
 
@@ -390,6 +400,7 @@ fn volume_line<'a, M: Clone + 'a>(level: f32, on_change: OnLevel<M>) -> Element<
             speaker,
             slider(0.0..=1.0, level.clamp(0.0, 1.0), on_change)
                 .step(0.01_f32)
+                .style(super::slider::plain_style(chrome()))
                 .height(SEEK_HEIGHT)
                 .width(Length::Fixed(VOLUME_WIDTH)),
         ]
@@ -402,12 +413,13 @@ fn volume_line<'a, M: Clone + 'a>(level: f32, on_change: OnLevel<M>) -> Element<
 
 /// The bar itself: a slider, or a still line when it cannot seek.
 fn seek_line<'a, M: Clone + 'a>(progress: f32, on_seek: Option<OnLevel<M>>) -> Element<'a, M> {
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
     match on_seek {
         Some(on_seek) => slider(0.0..=1.0, progress.clamp(0.0, 1.0), on_seek)
             // iced's slider steps by 1.0 by default, which over a 0..=1 range
             // would snap to just the endpoints.
             .step(0.001_f32)
+            .style(super::slider::plain_style(c))
             .height(SEEK_HEIGHT)
             .into(),
         None => container(Space::new().height(SEEK_HEIGHT))
@@ -415,7 +427,7 @@ fn seek_line<'a, M: Clone + 'a>(progress: f32, on_seek: Option<OnLevel<M>>) -> E
             .style(move |_theme| container::Style {
                 background: Some(p.hairline.into()),
                 border: Border {
-                    radius: (SEEK_HEIGHT / 2.0).into(),
+                    radius: c.round(SEEK_HEIGHT / 2.0).into(),
                     ..Border::default()
                 },
                 ..container::Style::default()
@@ -436,17 +448,17 @@ pub fn player<'a, M: Clone + 'a>(
     readout: Readout<'a>,
     controls: Controls<M>,
 ) -> Element<'a, M> {
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
     column![
         container(content)
             .width(Length::Fill)
             .height(Length::Fill)
             .style(move |_theme| container::Style {
-                border: Border {
+                border: c.outline(Border {
                     color: p.hairline,
                     width: 1.0,
                     radius: 8.0.into(),
-                },
+                }),
                 ..container::Style::default()
             }),
         transport(playing, progress, readout, controls),

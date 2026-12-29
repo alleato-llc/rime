@@ -9,12 +9,13 @@ use iced::{Border, Color, Element, Length, Shadow, Vector};
 /// Knob diameter, in logical pixels. The track is sized around it.
 const KNOB: f32 = 18.0;
 
-use crate::theme::tokens;
+use super::edge::{control_border, edged, Surface};
+use crate::theme::{chrome, tokens};
 
 /// A full-width row: `label` on the left, a switch on the right reflecting
 /// `value`. Clicking anywhere on the row emits `on_toggle`.
 pub fn toggle<'a, M: Clone + 'a>(label: &str, value: bool, on_toggle: M) -> Element<'a, M> {
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
 
     // The switch: a capsule track with a knob pushed to one side by a flexible
     // spacer (no pixel math — alignment does the work).
@@ -26,21 +27,22 @@ pub fn toggle<'a, M: Clone + 'a>(label: &str, value: bool, on_toggle: M) -> Elem
             .height(Length::Fixed(KNOB)),
     )
     .style(move |_| container::Style {
-        background: Some(Color::WHITE.into()),
+        background: Some(c.face(Color::WHITE).into()),
         border: Border {
-            radius: (KNOB / 2.0).into(),
-            ..Border::default()
+            radius: c.round(KNOB / 2.0).into(),
+            ..control_border(c, p, 0.0)
         },
-        shadow: Shadow {
+        shadow: c.shadow(Shadow {
             color: Color {
                 a: 0.25,
                 ..Color::BLACK
             },
             offset: Vector::new(0.0, 1.0),
             blur_radius: 2.0,
-        },
+        }),
         ..Default::default()
     });
+    let knob = edged(knob, Surface::Raised);
     let track_inner = if value {
         row![Space::new().width(Length::Fill), knob]
     } else {
@@ -53,10 +55,17 @@ pub fn toggle<'a, M: Clone + 'a>(label: &str, value: bool, on_toggle: M) -> Elem
         .height(Length::Fixed(KNOB + 4.0))
         .padding(2)
         .style(move |_| container::Style {
-            background: Some(if value { p.accent } else { p.fill(2.6) }.into()),
+            background: Some(
+                if value {
+                    p.accent
+                } else {
+                    c.field(p.fill(2.6))
+                }
+                .into(),
+            ),
             border: Border {
-                radius: ((KNOB + 4.0) / 2.0).into(),
-                ..Border::default()
+                radius: c.round((KNOB + 4.0) / 2.0).into(),
+                ..control_border(c, p, 0.0)
             },
             ..Default::default()
         });
@@ -65,7 +74,7 @@ pub fn toggle<'a, M: Clone + 'a>(label: &str, value: bool, on_toggle: M) -> Elem
         row![
             text(label.to_string()).size(13).color(p.ink),
             Space::new().width(Length::Fill),
-            track,
+            edged(track, Surface::Sunken),
         ]
         .align_y(iced::Alignment::Center),
     )

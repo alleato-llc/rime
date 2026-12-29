@@ -29,10 +29,16 @@ re-deriving padding, color, or radius — and what keep the kit portable.
 6. **Capture the palette into the draw closure.** Read `theme::tokens()` once at
    build time and move the captured `Palette` into any `move |_theme| …` style
    closure (see `card.rs`), so styling doesn't depend on *when* iced calls back.
-7. **No app state, no I/O, no domain types.** A component takes data it defines
+7. **Shape comes from `theme::chrome()`**, read at build time like the palette. A
+   radius goes through `corner` (or `round`, for a circle), a shadow through
+   `shadow`, a panel's border through `border` with the whole wrapped in
+   [`edged`](rime/src/widgets/edge.rs), so the component is bevelled or framed
+   when a retro theme is. All of these hand back what they were given in the
+   house look.
+8. **No app state, no I/O, no domain types.** A component takes data it defines
    itself (`&[TreeNode]`), not the app's structs. Expansion/selection/scroll state
    is owned by the *caller* — the kit stays stateless.
-8. **Re-export it** from `rime/src/widgets/mod.rs` and **show it in the demo**
+9. **Re-export it** from `rime/src/widgets/mod.rs` and **show it in the demo**
    (`demo/src/main.rs`). The demo is the only real visual test — a component
    that isn't in it is untested. (`demo/src/shot.rs`'s `RIME_DEMO_SHOT` env var
    can capture the demo to a PNG without a display, for mechanical regression
@@ -55,8 +61,10 @@ fail once your component is in it. Look at the `.actual.png` it writes, then
 accept the new picture with `RIME_UPDATE_GOLDENS=1 cargo test -p rime-demo`
 and commit the goldens with your change.
 
-The demo has a theme toggle: confirm the component re-colors correctly from the
-palette alone (no hardcoded colors leaked).
+The demo has a theme picker: confirm the component re-colors correctly from the
+palette alone (no hardcoded colors leaked), and look at it in `Windows 95` and
+`System 7`, where a hardcoded radius or a `surface` meant to stand out from `bg`
+shows.
 
 **No inline test modules.** If a module `foo.rs` needs unit tests, put them in a
 sibling `foo_tests.rs` and wire it up with `#[cfg(test)] #[path = "foo_tests.rs"] mod

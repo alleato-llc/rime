@@ -60,7 +60,8 @@ use iced::{
 };
 use zeroize::Zeroize;
 
-use crate::theme::input_style;
+use super::edge::{edged, Surface};
+use crate::theme::{chrome, field_style, Chrome};
 
 /// The fixed capacity of a [`SecretHandle`]'s buffer, in bytes (UTF-8). Appends
 /// beyond it are rejected rather than growing the buffer, because a `realloc`
@@ -343,6 +344,8 @@ pub struct SecureInput<'a, M> {
     on_submit: M,
     width: Length,
     id: Option<Id>,
+    /// Read when the field is built; it draws later.
+    chrome: Chrome,
 }
 
 /// A masked password input bound to `secret`, emitting the unit message
@@ -365,6 +368,7 @@ pub fn secure_input<'a, M: Clone>(
         on_submit,
         width: Length::Fill,
         id: None,
+        chrome: chrome(),
     }
 }
 
@@ -687,7 +691,7 @@ impl<M: Clone> Widget<M, iced::Theme, iced::Renderer> for SecureInput<'_, M> {
             None if is_hovered => text_input::Status::Hovered,
             None => text_input::Status::Active,
         };
-        let style = input_style(theme, status);
+        let style = field_style(self.chrome)(theme, status);
 
         renderer.fill_quad(
             renderer::Quad {
@@ -781,7 +785,7 @@ impl<M: Clone> Widget<M, iced::Theme, iced::Renderer> for SecureInput<'_, M> {
 
 impl<'a, M: Clone + 'a> From<SecureInput<'a, M>> for Element<'a, M> {
     fn from(input: SecureInput<'a, M>) -> Self {
-        Element::new(input)
+        edged(Element::new(input), Surface::Sunken)
     }
 }
 

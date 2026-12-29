@@ -9,7 +9,8 @@ use crate::typography::heading;
 use iced::widget::{column, container, Row, Space};
 use iced::{Element, Length};
 
-use crate::theme::tokens;
+use super::edge::{title_patch, titled};
+use crate::theme::{chrome, tokens};
 use crate::widgets::{status_bar, TAB_BAR_HEIGHT};
 
 /// A surface band at [`TAB_BAR_HEIGHT`]: an inked `label` on the left, then the
@@ -17,19 +18,33 @@ use crate::widgets::{status_bar, TAB_BAR_HEIGHT};
 /// makes it line up with the main window's tab strip.
 pub fn title_strip<'a, M: 'a>(label: &str, controls: Vec<Element<'a, M>>) -> Element<'a, M> {
     let p = tokens();
+    let paint = chrome().title;
     let mut bar = Row::new()
         .align_y(iced::Alignment::Center)
-        .push(heading(label.to_string()).size(13).color(p.ink))
+        .push(title_patch(
+            heading(label.to_string())
+                .size(13)
+                .color(paint.map_or(p.ink, |title| title.ink)),
+            paint,
+        ))
         .push(Space::new().width(Length::Fill));
     for c in controls {
-        bar = bar.push(c);
+        // A control is drawn for the window's gray, not the title's blue.
+        bar = bar.push(match paint {
+            Some(_) => container(c)
+                .style(move |_| container::background(p.surface))
+                .into(),
+            None => c,
+        });
     }
-    container(bar)
+    let bar = container(bar)
         .width(Length::Fill)
         .height(Length::Fixed(TAB_BAR_HEIGHT))
-        .padding([0, 12])
-        .style(move |_| container::background(p.surface))
-        .into()
+        .padding([0, 12]);
+    match paint {
+        Some(title) => titled(bar, title),
+        None => bar.style(move |_| container::background(p.surface)).into(),
+    }
 }
 
 /// A whole torn-off-window frame: a [`title_strip`] header (`title` + `controls`), a

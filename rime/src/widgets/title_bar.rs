@@ -24,7 +24,8 @@ use iced::widget::{
 };
 use iced::{Alignment, Border, Color, Element, Length, Point, Rectangle, Renderer, Theme};
 
-use crate::theme::{on_fill, tokens};
+use super::edge::{control_border, pressed_edge, title_patch, titled, Surface};
+use crate::theme::{chrome, on_fill, tokens};
 
 /// The bar's height, in logical pixels, when it draws its own buttons.
 pub const HEIGHT: f32 = 32.0;
@@ -157,6 +158,8 @@ pub(super) enum Glyph {
 impl<'a, M: Clone + 'a> From<TitleBar<'a, M>> for Element<'a, M> {
     fn from(bar: TitleBar<'a, M>) -> Self {
         let p = tokens();
+        // A bar that lets the window's material through is not painted over.
+        let paint = chrome().title.filter(|_| !bar.translucent);
         let mut buttons = row![].spacing(GAP).align_y(Alignment::Center);
         let mut count = 0;
         if !bar.system_buttons {
@@ -194,8 +197,12 @@ impl<'a, M: Clone + 'a> From<TitleBar<'a, M>> for Element<'a, M> {
         if let Some(icon) = beside {
             name = name.push(icon);
         }
-        let name = name.push(heading(bar.title).size(TITLE_SIZE).color(p.muted));
-        let title = container(name)
+        let name = name.push(
+            heading(bar.title)
+                .size(TITLE_SIZE)
+                .color(paint.map_or(p.muted, |title| title.ink)),
+        );
+        let title = container(title_patch(name, paint))
             .center_x(Length::Fill)
             .center_y(Length::Fill);
         let mut middle = mouse_area(title);
@@ -230,14 +237,21 @@ impl<'a, M: Clone + 'a> From<TitleBar<'a, M>> for Element<'a, M> {
         let (background, hairline) = (p.bg, p.hairline);
         // A line under it, in the palette's hairline, parts it from the
         // window's content.
+        let content = container(content).width(Length::Fill);
+        let content: Element<'a, M> = match paint {
+            Some(title) => titled(content, title),
+            None => content
+                .style(move |_| {
+                    if bar.translucent {
+                        container::Style::default()
+                    } else {
+                        container::background(background)
+                    }
+                })
+                .into(),
+        };
         iced::widget::column![
-            container(content)
-                .width(Length::Fill)
-                .style(move |_| if bar.translucent {
-                    container::Style::default()
-                } else {
-                    container::background(background)
-                }),
+            content,
             container(Space::new())
                 .width(Length::Fill)
                 .height(Length::Fixed(1.0))
@@ -254,11 +268,11 @@ pub(super) fn window_button<'a, M: Clone + 'a>(
     glyph: Glyph,
     on_press: M,
 ) -> Element<'a, M> {
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
     let danger = glyph == Glyph::Close;
     let icon = canvas_widget(Drawn {
         glyph,
-        color: p.muted,
+        color: if c.is_soft() { p.muted } else { p.ink },
     })
     .width(Length::Fixed(BUTTON))
     .height(Length::Fixed(BUTTON));
@@ -275,7 +289,7 @@ pub(super) fn window_button<'a, M: Clone + 'a>(
             let background = match (danger, hovered) {
                 (true, true) => p.danger,
                 (false, true) => p.fill(2.6),
-                (_, false) => p.fill(1.6),
+                (_, false) => c.face(p.fill(1.6)),
             };
             iced_button::Style {
                 background: Some(background.into()),
@@ -285,12 +299,13 @@ pub(super) fn window_button<'a, M: Clone + 'a>(
                     p.muted
                 },
                 border: Border {
-                    radius: (BUTTON / 2.0).into(),
-                    ..Border::default()
+                    radius: c.round(BUTTON / 2.0).into(),
+                    ..control_border(c, p, 0.0)
                 },
                 ..iced_button::Style::default()
             }
         });
+    let button = pressed_edge(button, Surface::Raised, true);
     container(button).id(iced::widget::Id::new(id)).into()
 }
 

@@ -152,6 +152,56 @@ one, they share three derivations, public so a host's own composites match:
 - `theme::on_fill(color)` — white or near-black for a label on a filled shape,
   chosen so saturated fills such as system blue take white.
 
+### Choosing which themes your app offers
+
+rime ships a catalog; what a person can pick from is your app's decision. Write
+the list down, and give that to your picker:
+
+```rust
+use rime::theme::BuiltinTheme;
+
+/// The themes this app offers, the first being the default.
+const OFFERED: &[BuiltinTheme] = &[
+    BuiltinTheme::Dracula,
+    BuiltinTheme::GitHubLight,
+    BuiltinTheme::Windows95,
+];
+
+// at startup: what was saved, if it is still offered, else the first
+let theme = BuiltinTheme::saved(&saved_name, OFFERED);
+
+// at the top of view(): its colors and its shape, together
+let _theme = self.theme.enter();
+
+// in the settings screen
+select(OFFERED, Some(self.theme), Message::Theme)
+```
+
+Save `theme.name()`. A theme added to rime later stays out of the app until it is
+listed. Looping over `builtin_themes()` or `BuiltinTheme::ALL` does the opposite:
+it offers whatever rime ships, today's and tomorrow's.
+
+### Retro themes, and the chrome channel
+
+`Windows 95`, `Windows 98`, `Windows XP`, `Windows XP Classic`, `Windows 7
+Classic` and `System 7` are modeled on
+[RetroUIKit](https://github.com/alleato-llc/retro-ui-kit)'s. Their character is
+shape as much as color, so each has a `Chrome` beside its `Palette`: bevels or
+frames in place of soft shadows, square corners, white fields sunk into a gray
+window, a painted title bar. `BuiltinTheme::enter` opens both. By hand:
+
+```rust
+let _palette = theme::enter(palette);
+let _chrome = theme::enter_chrome(Chrome::for_theme(name));
+```
+
+Without the second line a retro theme is its colors in the house shape. Every
+other theme's chrome is `Chrome::SOFT`, the house look, and the default. A
+composite of your own follows along with `edged(content, Surface::Raised)` and
+`theme::chrome().border(..)`. Build the iced theme with `surface_theme`. Fonts
+stay yours to choose (`typography::enter`), and widgets you style yourself keep
+your style.
+
 ### Beyond the palette: a user-theme registry
 
 For an app that ships several named themes and lets users add their own, `theme`
@@ -167,7 +217,7 @@ also provides the domain-free *machinery* so you don't reinvent it:
   that's a palette plus syntax colors, or just a palette.
 - `builtin_themes()` + the named palette consts (`DRACULA`, `NORD`, `GRUVBOX_DARK`,
   `SOLARIZED_DARK`, `SOLARIZED_LIGHT`, `GITHUB`, `NEON_NIGHTS`, `PHOSPHOR`,
-  `MACOS_LIGHT`, `MACOS_DARK`) — the
+  `MACOS_LIGHT`, `MACOS_DARK`, and the retro ones below) — the
   canonical chrome-palette catalog shared by every consumer, so `fed` and `tty` offer
   one identical theme list instead of each maintaining its own.
 

@@ -9,7 +9,8 @@ use crate::typography::text;
 use iced::widget::{column, container, row, Space};
 use iced::{Border, Color, Element, Length};
 
-use crate::theme::tokens;
+use super::edge::{control_border, edged, Surface};
+use crate::theme::{chrome, tokens};
 
 /// Track thickness, in logical pixels.
 const THICKNESS: f32 = 6.0;
@@ -37,7 +38,8 @@ const THICKNESS: f32 = 6.0;
 /// meter("Capacity", "84 of 28,800 bytes", used, theme::tokens().accent)
 /// ```
 pub fn meter<'a, M: 'a>(label: &str, readout: &str, fraction: f32, color: Color) -> Element<'a, M> {
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
+    let radius = c.round(THICKNESS / 2.0);
     // FillPortion takes whole parts; a thousand of them is finer than a pixel.
     // NaN (0/0 from an empty budget) clamps to an empty bar.
     let filled = if fraction.is_nan() {
@@ -51,7 +53,7 @@ pub fn meter<'a, M: 'a>(label: &str, readout: &str, fraction: f32, color: Color)
             .style(move |_theme| container::Style {
                 background: fill.map(Into::into),
                 border: Border {
-                    radius: (THICKNESS / 2.0).into(),
+                    radius: radius.into(),
                     ..Border::default()
                 },
                 ..container::Style::default()
@@ -67,10 +69,10 @@ pub fn meter<'a, M: 'a>(label: &str, readout: &str, fraction: f32, color: Color)
     let track = container(bar)
         .width(Length::Fill)
         .style(move |_theme| container::Style {
-            background: Some(p.hairline.into()),
+            background: Some(c.field(p.hairline).into()),
             border: Border {
-                radius: (THICKNESS / 2.0).into(),
-                ..Border::default()
+                radius: radius.into(),
+                ..control_border(c, p, 0.0)
             },
             ..container::Style::default()
         });
@@ -80,7 +82,7 @@ pub fn meter<'a, M: 'a>(label: &str, readout: &str, fraction: f32, color: Color)
             Space::new().width(Length::Fill),
             text(readout.to_string()).size(12).color(p.ink),
         ],
-        track,
+        edged(track, Surface::Etched),
     ]
     .spacing(5)
     .width(Length::Fill)

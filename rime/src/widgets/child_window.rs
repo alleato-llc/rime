@@ -21,8 +21,9 @@ use crate::typography::heading;
 use iced::widget::{center, column, container, opaque, row, stack, Space};
 use iced::{Alignment, Border, Color, Element, Length, Shadow, Vector};
 
+use super::edge::{edged, title_patch, titled, Surface};
 use super::title_bar::{window_button, Glyph, BUTTON, GAP, HEIGHT};
-use crate::theme::tokens;
+use crate::theme::{chrome, tokens};
 
 /// The close button's id, for tests to find it by: it shows a glyph, not
 /// a word. One child window open at a time.
@@ -92,7 +93,7 @@ impl<'a, M> ChildWindow<'a, M> {
 
 impl<'a, M: Clone + 'a> From<ChildWindow<'a, M>> for Element<'a, M> {
     fn from(w: ChildWindow<'a, M>) -> Self {
-        let p = tokens();
+        let (p, c) = (tokens(), chrome());
         // The strip as the parent's title bar lays it out: the button on
         // the left, the title centred on the window, as much room on the
         // right as the button takes on the left.
@@ -102,13 +103,23 @@ impl<'a, M: Clone + 'a> From<ChildWindow<'a, M>> for Element<'a, M> {
                 .padding(iced::Padding::ZERO.left(GAP))
                 .width(Length::Fixed(side))
                 .center_y(Length::Fill),
-            container(heading(w.title).size(TITLE_SIZE).color(p.muted))
-                .center_x(Length::Fill)
-                .center_y(Length::Fill),
+            container(title_patch(
+                heading(w.title)
+                    .size(TITLE_SIZE)
+                    .color(c.title.map_or(p.muted, |title| title.ink)),
+                c.title,
+            ))
+            .center_x(Length::Fill)
+            .center_y(Length::Fill),
             Space::new().width(Length::Fixed(side)),
         ]
         .height(Length::Fixed(HEIGHT))
         .align_y(Alignment::Center);
+        // The painted strip stops short of the window's own edge.
+        let strip: Element<'a, M> = match c.title {
+            Some(title) => container(titled(strip, title)).padding(3).into(),
+            None => strip.into(),
+        };
         let mut chrome = column![strip];
         if let Some(toolbar) = w.toolbar {
             chrome = chrome.push(
@@ -132,19 +143,19 @@ impl<'a, M: Clone + 'a> From<ChildWindow<'a, M>> for Element<'a, M> {
             .width(Length::Fixed(w.width))
             .style(move |_| container::Style {
                 background: Some(p.bg.into()),
-                border: Border {
+                border: c.border(Border {
                     color: p.hairline,
                     width: 1.0,
                     radius: RADIUS.into(),
-                },
-                shadow: Shadow {
+                }),
+                shadow: c.shadow(Shadow {
                     color: Color {
                         a: if p.is_dark() { 0.55 } else { 0.3 },
                         ..Color::BLACK
                     },
                     offset: Vector::new(0.0, 12.0),
                     blur_radius: 40.0,
-                },
+                }),
                 ..container::Style::default()
             });
         window = match w.height {
@@ -153,7 +164,7 @@ impl<'a, M: Clone + 'a> From<ChildWindow<'a, M>> for Element<'a, M> {
         };
         // A light scrim: the parent stays readable behind, but is plainly
         // not the one taking input.
-        let scrim = center(opaque(window))
+        let scrim = center(opaque(edged(window, Surface::Raised)))
             .width(Length::Fill)
             .height(Length::Fill)
             .padding(MARGIN)

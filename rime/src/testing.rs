@@ -118,6 +118,11 @@ pub fn render_on<'a, M>(
     size: Size,
 ) -> Image {
     let mut ui = simulator_on(backend, size, view);
+    image_of(&mut ui, backend, theme)
+}
+
+/// What `ui`, made for `backend`, looks like now, after whatever it was sent.
+pub(crate) fn image_of<M>(ui: &mut Simulator<'_, M>, backend: Backend, theme: &Theme) -> Image {
     let snapshot = ui.snapshot(theme).expect("the view renders");
     // A snapshot only offers "compare with a file, writing it if absent":
     // have it write a scratch PNG and read the pixels back from that.
