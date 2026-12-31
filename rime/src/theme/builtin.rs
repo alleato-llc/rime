@@ -42,9 +42,8 @@ pub enum BuiltinTheme {
     MacOsDark,
     Windows95,
     Windows98,
+    Windows2000,
     WindowsXp,
-    WindowsXpClassic,
-    Windows7Classic,
     System7,
 }
 
@@ -71,9 +70,8 @@ impl BuiltinTheme {
         BuiltinTheme::MacOsDark,
         BuiltinTheme::Windows95,
         BuiltinTheme::Windows98,
+        BuiltinTheme::Windows2000,
         BuiltinTheme::WindowsXp,
-        BuiltinTheme::WindowsXpClassic,
-        BuiltinTheme::Windows7Classic,
         BuiltinTheme::System7,
     ];
 

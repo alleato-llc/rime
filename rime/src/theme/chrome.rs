@@ -49,8 +49,10 @@ pub enum Edges {
 /// A line around everything: System 7's black one, or XP Luna's soft one.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Frame {
-    /// The most a panel's or a field's corners are rounded.
+    /// The most a panel's corners are rounded.
     pub radius: f32,
+    /// The same for what is typed into, square in XP beside its rounded groups.
+    pub field_radius: f32,
     /// The same for push buttons, which System 7 rounds though its windows
     /// are square.
     pub button_radius: f32,
@@ -59,6 +61,10 @@ pub struct Frame {
     pub invert: bool,
     /// What typed-into fields are filled with.
     pub field: Color,
+    /// The line around them while they are not focused.
+    pub field_line: Color,
+    /// The line around a push button.
+    pub button_line: Color,
 }
 
 /// The tones of a bevel, from the lit edge to the dark one.
@@ -89,6 +95,45 @@ pub struct TitlePaint {
     pub ink: Color,
     /// System 7's lines across the bar, broken by the title and the buttons.
     pub stripes: bool,
+    /// XP's glass: colors from the top of the bar (0) to its bottom (1), at most
+    /// eight, painted in place of `from` and `to`. Empty for none.
+    pub glass: &'static [(f32, Color)],
+    /// Where the title and the window's buttons go.
+    pub layout: TitleLayout,
+    /// How round the top corners of a window under this bar are. Its bottom ones
+    /// are square.
+    pub radius: f32,
+    /// What the window's buttons are painted with; `None` is as the push buttons
+    /// are.
+    pub buttons: Option<TitleButtons>,
+}
+
+/// Where a title bar's title and buttons go, and what the buttons look like. Only
+/// the buttons rime draws: the system's own stay where the system has them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TitleLayout {
+    /// The house look, after macOS: close, minimize and zoom at the left, the title
+    /// centred.
+    #[default]
+    Leading,
+    /// Windows: the title at the left, and minimize, maximize and close at the
+    /// right.
+    Trailing,
+    /// The classic Mac: close at the left and zoom at the right, the title centred.
+    /// System 7 had no minimize; an app that has one gets it beside zoom, where
+    /// Mac OS 8 put its own.
+    Split,
+}
+
+/// The colors of the buttons in a title bar, where they are not the push buttons'.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TitleButtons {
+    /// The fill of minimize and zoom.
+    pub face: Color,
+    /// The fill of close.
+    pub close: Color,
+    /// The glyphs, and the line around each button.
+    pub ink: Color,
 }
 
 impl Chrome {
@@ -106,12 +151,16 @@ impl Chrome {
         match name {
             "Windows 95" => super::palettes::WINDOWS_95_CHROME,
             "Windows 98" => super::palettes::WINDOWS_98_CHROME,
+            "Windows 2000" => super::palettes::WINDOWS_2000_CHROME,
             "Windows XP" => super::palettes::WINDOWS_XP_CHROME,
-            "Windows XP Classic" => super::palettes::WINDOWS_XP_CLASSIC_CHROME,
-            "Windows 7 Classic" => super::palettes::WINDOWS_7_CLASSIC_CHROME,
             "System 7" => super::palettes::SYSTEM_7_CHROME,
             _ => Chrome::SOFT,
         }
+    }
+
+    /// Where a title bar's title and buttons go.
+    pub fn title_layout(self) -> TitleLayout {
+        self.title.map(|title| title.layout).unwrap_or_default()
     }
 
     /// Whether this is the house look.
@@ -160,6 +209,19 @@ impl Chrome {
                 _ => house.width,
             },
             ..house
+        }
+    }
+
+    /// [`border`](Self::border), for something typed into: `quiet` where it does
+    /// not have the focus, which is when the chrome colors its line.
+    pub fn field_border(self, house: Border, quiet: bool) -> Border {
+        match self.edges {
+            Edges::Frame(frame) => Border {
+                color: if quiet { frame.field_line } else { house.color },
+                radius: house.radius.top_left.min(frame.field_radius).into(),
+                ..house
+            },
+            _ => self.border(house),
         }
     }
 

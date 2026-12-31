@@ -14,9 +14,10 @@
 use iced::advanced::widget::{tree, Operation, Tree};
 use iced::advanced::Renderer as _;
 use iced::advanced::{layout, mouse, overlay, renderer, Clipboard, Layout, Shell, Widget};
+use iced::gradient::ColorStop;
 use iced::widget::container;
 use iced::{
-    gradient, touch, Background, Border, Color, Element, Event, Length, Padding, Radians,
+    border, gradient, touch, Background, Border, Color, Element, Event, Length, Padding, Radians,
     Rectangle, Renderer, Size, Theme, Vector,
 };
 
@@ -60,28 +61,32 @@ fn paint<'a, M: 'a>(content: Element<'a, M>, surface: Surface, pressable: bool) 
     }
 }
 
-/// `content` on a title bar painted with `title`. The content must not paint a
-/// background of its own.
+/// `content` on a title bar painted with `title`, its top corners rounded by
+/// `radius` and its stripes, if any, `inset` from either end. The content must not
+/// paint a background of its own.
 pub(crate) fn titled<'a, M: 'a>(
     content: impl Into<Element<'a, M>>,
     title: TitlePaint,
+    radius: f32,
+    inset: f32,
 ) -> Element<'a, M> {
     Element::new(Painted {
         content: content.into(),
-        paint: Paint::Title(title),
+        paint: Paint::Title(title, radius, inset),
         pressable: false,
     })
 }
 
-/// A title bar's own text on a patch of the bar's color, so the stripes stop
-/// short of it.
+/// Something on a title bar (its text, a button) on a patch of the bar's color
+/// `room` wider at either side, so the stripes stop short of it.
 pub(crate) fn title_patch<'a, M: 'a>(
     content: impl Into<Element<'a, M>>,
     title: Option<TitlePaint>,
+    room: f32,
 ) -> Element<'a, M> {
     match title {
         Some(title) if title.stripes => container(content)
-            .padding(Padding::ZERO.left(8).right(8))
+            .padding(Padding::ZERO.left(room).right(room))
             .style(move |_| container::background(title.from))
             .into(),
         _ => content.into(),
@@ -107,14 +112,14 @@ pub(crate) fn control_border(chrome: Chrome, p: Palette, house: f32) -> Border {
 #[derive(Debug, Clone, Copy)]
 enum Paint {
     Edge(Bevel, Surface),
-    Title(TitlePaint),
+    Title(TitlePaint, f32, f32),
 }
 
 /// Lines across a striped title bar, and the pixels from one to the next.
 const STRIPES: usize = 6;
 const STRIPE_STEP: f32 = 2.0;
-/// The room at either end of the stripes.
-const STRIPE_INSET: f32 = 6.0;
+/// The room at either end of the stripes, in a title bar.
+pub(crate) const STRIPE_INSET: f32 = 2.0;
 
 struct Painted<'a, M> {
     content: Element<'a, M>,
@@ -307,19 +312,39 @@ impl<M> Widget<M, Theme, Renderer> for Painted<'_, M> {
         viewport: &Rectangle,
     ) {
         let bounds = layout.bounds();
-        if let Paint::Title(title) = self.paint {
-            let across = gradient::Linear::new(Radians(std::f32::consts::FRAC_PI_2))
-                .add_stop(0.0, title.from)
-                .add_stop(1.0, title.to);
-            fill(renderer, bounds, Background::Gradient(across.into()));
+        if let Paint::Title(title, radius, inset) = self.paint {
+            let paint = if title.glass.is_empty() {
+                gradient::Linear::new(Radians(std::f32::consts::FRAC_PI_2))
+                    .add_stop(0.0, title.from)
+                    .add_stop(1.0, title.to)
+            } else {
+                gradient::Linear::new(Radians(std::f32::consts::PI)).add_stops(
+                    title
+                        .glass
+                        .iter()
+                        .map(|&(offset, color)| ColorStop { offset, color }),
+                )
+            };
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds,
+                    border: Border {
+                        radius: border::top(radius),
+                        ..Border::default()
+                    },
+                    snap: true,
+                    ..renderer::Quad::default()
+                },
+                Background::Gradient(paint.into()),
+            );
             if title.stripes {
                 let height = (STRIPES - 1) as f32 * STRIPE_STEP;
                 let top = (bounds.y + (bounds.height - height) / 2.0).round();
                 for i in 0..STRIPES {
                     let line = Rectangle {
-                        x: bounds.x + STRIPE_INSET,
+                        x: bounds.x + inset,
                         y: top + i as f32 * STRIPE_STEP,
-                        width: (bounds.width - 2.0 * STRIPE_INSET).max(0.0),
+                        width: (bounds.width - 2.0 * inset).max(0.0),
                         height: 1.0,
                     };
                     fill(renderer, line, title.ink);

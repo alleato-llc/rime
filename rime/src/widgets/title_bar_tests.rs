@@ -116,3 +116,55 @@ fn with_the_system_buttons_none_are_drawn_and_their_room_is_kept() {
     assert_eq!(drag.x, SYSTEM_BUTTONS);
     assert_eq!(drag.height, SYSTEM_HEIGHT);
 }
+
+/// Where each button and the title are, from the left, in `theme`.
+fn places(theme: crate::theme::BuiltinTheme) -> [f32; 4] {
+    let _theme = theme.enter();
+    let mut ui = simulator(Size::new(600.0, HEIGHT + 1.0), bar());
+    let [close, minimize, zoom] =
+        [CLOSE, MINIMIZE, ZOOM].map(|id| ui.find(iced::widget::Id::new(id)).unwrap().bounds().x);
+    [close, minimize, zoom, ui.find("Player").unwrap().bounds().x]
+}
+
+#[test]
+fn a_retro_theme_puts_the_buttons_where_its_system_did() {
+    use crate::theme::BuiltinTheme;
+    // The house look, after macOS.
+    let [close, minimize, zoom, title] = places(BuiltinTheme::GitHubLight);
+    assert!(close < minimize && minimize < zoom && zoom < title);
+    for windows in [BuiltinTheme::Windows95, BuiltinTheme::WindowsXp] {
+        let [close, minimize, zoom, title] = places(windows);
+        assert!(title < 20.0, "{windows}: the title is at {title}");
+        assert!(500.0 < minimize && minimize < zoom && zoom < close);
+    }
+    let [close, minimize, zoom, title] = places(BuiltinTheme::System7);
+    assert!(close < 20.0 && 200.0 < title && title < 300.0);
+    assert!(500.0 < minimize && minimize < zoom);
+}
+
+#[test]
+fn every_button_still_works_in_a_retro_theme() {
+    for theme in [
+        crate::theme::BuiltinTheme::Windows98,
+        crate::theme::BuiltinTheme::WindowsXp,
+        crate::theme::BuiltinTheme::System7,
+    ] {
+        let _theme = theme.enter();
+        assert_eq!(press(CLOSE, 1), [Msg::Close]);
+        assert_eq!(press(MINIMIZE, 1), [Msg::Minimize]);
+        assert_eq!(press(ZOOM, 1), [Msg::Zoom]);
+        assert_eq!(press(DRAG, 1), [Msg::Drag]);
+    }
+}
+
+#[test]
+fn the_systems_own_buttons_keep_their_room_in_a_retro_theme() {
+    let _theme = crate::theme::BuiltinTheme::Windows95.enter();
+    let bar: Element<'static, Msg> = title_bar("Player")
+        .on_drag(Msg::Drag)
+        .system_buttons(true)
+        .into();
+    let mut ui = simulator(Size::new(600.0, HEIGHT + 1.0), bar);
+    let title = ui.find("Player").unwrap().bounds().x;
+    assert!((SYSTEM_BUTTONS..SYSTEM_BUTTONS + 20.0).contains(&title));
+}

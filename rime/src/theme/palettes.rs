@@ -3,7 +3,7 @@
 
 use iced::Color;
 
-use super::chrome::{Bevel, Chrome, Edges, Frame, TitlePaint};
+use super::chrome::{Bevel, Chrome, Edges, Frame, TitleButtons, TitleLayout, TitlePaint};
 use super::Palette;
 
 /// Dracula (dark) — rime's default.
@@ -145,21 +145,19 @@ pub const PHOSPHOR: Palette = Palette {
     danger: Color::from_rgb8(0xff, 0x5c, 0x5c),
 };
 
-// The retro themes, after RetroUIKit's (`WinTheme` and `MacTheme` in its
-// theme packs): its window background, highlight and shadow become `bg` and
-// `surface`, `accent` and `hairline`, and the rest of its look is the `Chrome`
-// beside each palette.
+// The retro themes. The colors are the systems' own defaults: `bg` and `surface` are
+// ButtonFace, `accent` is Highlight, `hairline` is ButtonShadow, and the rest of the
+// look is the `Chrome` beside each palette.
 //
 // `bg` and `surface` are one color on purpose. Those systems had one gray, and
-// told a panel from its window by the edge. RetroUIKit names no caption or
-// status colors, so those are rime's, dark enough to reach 4.5:1 as text on the
-// gray (a test holds them to it); the systems' own mid-gray captions do not.
+// told a panel from its window by the edge. The captions and the status colors are
+// rime's, dark enough to reach 4.5:1 as text on the gray (a test holds them to it);
+// the systems' own mid-gray for quiet text does not.
 
-/// Windows 95: gray, navy and teal-era bevels. Pairs with
-/// [`WINDOWS_95_CHROME`].
+/// Windows 95: gray, navy and bevels. Pairs with [`WINDOWS_95_CHROME`].
 pub const WINDOWS_95: Palette = Palette {
-    bg: Color::from_rgb8(0xbf, 0xbf, 0xbf),
-    surface: Color::from_rgb8(0xbf, 0xbf, 0xbf),
+    bg: Color::from_rgb8(0xc0, 0xc0, 0xc0),
+    surface: Color::from_rgb8(0xc0, 0xc0, 0xc0),
     ink: Color::BLACK,
     muted: Color::from_rgb8(0x4a, 0x4a, 0x4a),
     hairline: Color::from_rgb8(0x80, 0x80, 0x80),
@@ -169,15 +167,19 @@ pub const WINDOWS_95: Palette = Palette {
     danger: Color::from_rgb8(0xa0, 0x00, 0x00),
 };
 
-/// Windows 98: a warmer gray, and a title bar that fades to blue. Pairs with
+/// Windows 98: 95's colors. What changed is the title bar, which fades to blue in
 /// [`WINDOWS_98_CHROME`].
-pub const WINDOWS_98: Palette = Palette {
+pub const WINDOWS_98: Palette = WINDOWS_95;
+
+/// Windows 2000: a warmer gray and a darker navy. Also what XP and 7 looked like
+/// with the classic theme switched on. Pairs with [`WINDOWS_2000_CHROME`].
+pub const WINDOWS_2000: Palette = Palette {
     bg: Color::from_rgb8(0xd4, 0xd0, 0xc8),
     surface: Color::from_rgb8(0xd4, 0xd0, 0xc8),
     ink: Color::BLACK,
     muted: Color::from_rgb8(0x55, 0x55, 0x55),
     hairline: Color::from_rgb8(0x80, 0x80, 0x80),
-    accent: Color::from_rgb8(0x0a, 0x00, 0x85),
+    accent: Color::from_rgb8(0x0a, 0x24, 0x6a),
     success: Color::from_rgb8(0x00, 0x64, 0x00),
     warn: Color::from_rgb8(0x8a, 0x46, 0x00),
     danger: Color::from_rgb8(0xb0, 0x00, 0x00),
@@ -186,31 +188,12 @@ pub const WINDOWS_98: Palette = Palette {
 /// Windows XP (Luna Blue): cream, blue, and rounded. Pairs with
 /// [`WINDOWS_XP_CHROME`].
 pub const WINDOWS_XP: Palette = Palette {
-    bg: Color::from_rgb8(0xed, 0xe8, 0xd6),
-    surface: Color::from_rgb8(0xed, 0xe8, 0xd6),
+    bg: Color::from_rgb8(0xec, 0xe9, 0xd8),
+    surface: Color::from_rgb8(0xec, 0xe9, 0xd8),
     ink: Color::BLACK,
     muted: Color::from_rgb8(0x60, 0x5d, 0x52),
-    hairline: Color::from_rgb8(0xab, 0xa6, 0x99),
-    accent: Color::from_rgb8(0x30, 0x6b, 0xc4),
-    success: Color::from_rgb8(0x00, 0x64, 0x00),
-    warn: Color::from_rgb8(0x8a, 0x46, 0x00),
-    danger: Color::from_rgb8(0xb0, 0x00, 0x00),
-};
-
-/// Windows XP with the classic look switched on: Luna's colors, 98's bevels.
-/// The palette is [`WINDOWS_XP`]'s; [`WINDOWS_XP_CLASSIC_CHROME`] is the
-/// difference.
-pub const WINDOWS_XP_CLASSIC: Palette = WINDOWS_XP;
-
-/// Windows 7 with the classic look: near-white gray and a softer bevel. Pairs
-/// with [`WINDOWS_7_CLASSIC_CHROME`].
-pub const WINDOWS_7_CLASSIC: Palette = Palette {
-    bg: Color::from_rgb8(0xf0, 0xf0, 0xf0),
-    surface: Color::from_rgb8(0xf0, 0xf0, 0xf0),
-    ink: Color::BLACK,
-    muted: Color::from_rgb8(0x5f, 0x5f, 0x5f),
-    hairline: Color::from_rgb8(0xa1, 0xa1, 0xa1),
-    accent: Color::from_rgb8(0x33, 0x78, 0xc7),
+    hairline: Color::from_rgb8(0xac, 0xa8, 0x99),
+    accent: Color::from_rgb8(0x31, 0x6a, 0xc5),
     success: Color::from_rgb8(0x00, 0x64, 0x00),
     warn: Color::from_rgb8(0x8a, 0x46, 0x00),
     danger: Color::from_rgb8(0xb0, 0x00, 0x00),
@@ -230,108 +213,115 @@ pub const SYSTEM_7: Palette = Palette {
     danger: Color::from_rgb8(0xb0, 0x00, 0x00),
 };
 
-/// A bevel's title bar, fading from one blue to another.
-const fn caption(from: Color, to: Color) -> Option<TitlePaint> {
-    Some(TitlePaint {
+/// A Windows title bar, running from one blue to another.
+const fn caption(from: Color, to: Color) -> TitlePaint {
+    TitlePaint {
         from,
         to,
         ink: Color::WHITE,
         stripes: false,
-    })
+        glass: &[],
+        layout: TitleLayout::Trailing,
+        radius: 0.0,
+        buttons: None,
+    }
 }
 
-/// The bevels of [`WINDOWS_95`].
+const NAVY: Color = Color::from_rgb8(0x00, 0x00, 0x80);
+
+/// The bevels of [`WINDOWS_95`], and its flat navy title bar.
 pub const WINDOWS_95_CHROME: Chrome = Chrome {
     edges: Edges::Bevel(Bevel {
         highlight: Color::WHITE,
-        light: Color::from_rgb8(0xde, 0xde, 0xde),
+        light: Color::from_rgb8(0xdf, 0xdf, 0xdf),
         shadow: Color::from_rgb8(0x80, 0x80, 0x80),
         dark: Color::BLACK,
-        face: Color::from_rgb8(0xbf, 0xbf, 0xbf),
+        face: Color::from_rgb8(0xc0, 0xc0, 0xc0),
         field: Color::WHITE,
     }),
-    title: caption(
-        Color::from_rgb8(0x00, 0x00, 0x80),
-        Color::from_rgb8(0x0f, 0x0f, 0xa1),
-    ),
+    title: Some(caption(NAVY, NAVY)),
 };
 
-/// The bevels of [`WINDOWS_98`].
+/// The bevels of [`WINDOWS_98`], which are 95's, and its fading title bar.
 pub const WINDOWS_98_CHROME: Chrome = Chrome {
+    title: Some(caption(NAVY, Color::from_rgb8(0x10, 0x84, 0xd0))),
+    ..WINDOWS_95_CHROME
+};
+
+/// The bevels of [`WINDOWS_2000`]: softer, the inner light line being the face's
+/// own color.
+pub const WINDOWS_2000_CHROME: Chrome = Chrome {
     edges: Edges::Bevel(Bevel {
         highlight: Color::WHITE,
-        light: Color::from_rgb8(0xe8, 0xe6, 0xe0),
+        light: Color::from_rgb8(0xd4, 0xd0, 0xc8),
         shadow: Color::from_rgb8(0x80, 0x80, 0x80),
         dark: Color::from_rgb8(0x40, 0x40, 0x40),
         face: Color::from_rgb8(0xd4, 0xd0, 0xc8),
         field: Color::WHITE,
     }),
-    title: caption(
-        Color::from_rgb8(0x0a, 0x00, 0x85),
-        Color::from_rgb8(0x0f, 0x52, 0xa1),
-    ),
+    title: Some(caption(
+        Color::from_rgb8(0x0a, 0x24, 0x6a),
+        Color::from_rgb8(0xa6, 0xca, 0xf0),
+    )),
 };
 
-/// The soft frames of [`WINDOWS_XP`].
+/// The frames of [`WINDOWS_XP`], and its glassy title bar.
 pub const WINDOWS_XP_CHROME: Chrome = Chrome {
     edges: Edges::Frame(Frame {
-        radius: 8.0,
-        button_radius: 8.0,
+        radius: 4.0,
+        field_radius: 0.0,
+        button_radius: 3.0,
         invert: false,
         field: Color::WHITE,
+        field_line: Color::from_rgb8(0x7f, 0x9d, 0xb9),
+        button_line: Color::from_rgb8(0x00, 0x3c, 0x74),
     }),
-    title: caption(
-        Color::from_rgb8(0x00, 0x33, 0xd9),
-        Color::from_rgb8(0x38, 0x7a, 0xeb),
-    ),
+    title: Some(TitlePaint {
+        glass: &[
+            (0.0, Color::from_rgb8(0x09, 0x97, 0xff)),
+            (0.08, Color::from_rgb8(0x00, 0x53, 0xee)),
+            (0.4, Color::from_rgb8(0x00, 0x50, 0xee)),
+            (0.88, Color::from_rgb8(0x00, 0x66, 0xff)),
+            (0.93, Color::from_rgb8(0x00, 0x66, 0xff)),
+            (0.95, Color::from_rgb8(0x00, 0x5b, 0xff)),
+            (0.96, Color::from_rgb8(0x00, 0x3d, 0xd7)),
+            (1.0, Color::from_rgb8(0x00, 0x3d, 0xd7)),
+        ],
+        radius: 8.0,
+        // The real ones are pictures; these are their middle tones.
+        buttons: Some(TitleButtons {
+            face: Color::from_rgb8(0x3a, 0x7c, 0xf0),
+            close: Color::from_rgb8(0xdc, 0x4f, 0x2c),
+            ink: Color::WHITE,
+        }),
+        ..caption(
+            Color::from_rgb8(0x00, 0x54, 0xe3),
+            Color::from_rgb8(0x3d, 0x95, 0xff),
+        )
+    }),
 };
 
-/// The bevels of [`WINDOWS_XP_CLASSIC`].
-pub const WINDOWS_XP_CLASSIC_CHROME: Chrome = Chrome {
-    edges: Edges::Bevel(Bevel {
-        highlight: Color::WHITE,
-        light: Color::from_rgb8(0xf5, 0xf2, 0xe8),
-        shadow: Color::from_rgb8(0xab, 0xa6, 0x99),
-        dark: Color::from_rgb8(0x70, 0x6e, 0x66),
-        face: Color::from_rgb8(0xed, 0xe8, 0xd6),
-        field: Color::WHITE,
-    }),
-    title: caption(
-        Color::from_rgb8(0x00, 0x54, 0xc7),
-        Color::from_rgb8(0x59, 0x94, 0xe0),
-    ),
-};
-
-/// The bevels of [`WINDOWS_7_CLASSIC`]. RetroUIKit writes this title in black;
-/// here it is white, which reads better on the blue (6:1 against 3:1).
-pub const WINDOWS_7_CLASSIC_CHROME: Chrome = Chrome {
-    edges: Edges::Bevel(Bevel {
-        highlight: Color::WHITE,
-        light: Color::from_rgb8(0xf7, 0xf7, 0xf7),
-        shadow: Color::from_rgb8(0xa1, 0xa1, 0xa1),
-        dark: Color::from_rgb8(0x69, 0x69, 0x69),
-        face: Color::from_rgb8(0xf0, 0xf0, 0xf0),
-        field: Color::WHITE,
-    }),
-    title: caption(
-        Color::from_rgb8(0x29, 0x61, 0xad),
-        Color::from_rgb8(0x4d, 0x85, 0xcc),
-    ),
-};
-
-/// The black frames, rounded buttons and striped title bar of [`SYSTEM_7`].
+/// The black frames, rounded buttons and striped title bar of [`SYSTEM_7`], as on a
+/// black and white screen.
 pub const SYSTEM_7_CHROME: Chrome = Chrome {
     edges: Edges::Frame(Frame {
         radius: 0.0,
+        field_radius: 0.0,
         button_radius: 8.0,
         invert: true,
         field: Color::WHITE,
+        field_line: Color::BLACK,
+        button_line: Color::BLACK,
     }),
     title: Some(TitlePaint {
         from: Color::WHITE,
         to: Color::WHITE,
         ink: Color::BLACK,
         stripes: true,
+        glass: &[],
+        layout: TitleLayout::Split,
+        radius: 0.0,
+        buttons: None,
     }),
 };
 
@@ -357,9 +347,8 @@ pub fn builtin_themes() -> &'static [(&'static str, Palette, bool)] {
         ("macOS Dark", MACOS_DARK, true),
         ("Windows 95", WINDOWS_95, false),
         ("Windows 98", WINDOWS_98, false),
+        ("Windows 2000", WINDOWS_2000, false),
         ("Windows XP", WINDOWS_XP, false),
-        ("Windows XP Classic", WINDOWS_XP_CLASSIC, false),
-        ("Windows 7 Classic", WINDOWS_7_CLASSIC, false),
         ("System 7", SYSTEM_7, false),
     ]
 }

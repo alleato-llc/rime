@@ -164,8 +164,8 @@ fn light_status_colors_are_readable_as_text() {
         ("macOS Light", MACOS_LIGHT),
         ("Windows 95", WINDOWS_95),
         ("Windows 98", WINDOWS_98),
+        ("Windows 2000", WINDOWS_2000),
         ("Windows XP", WINDOWS_XP),
-        ("Windows 7 Classic", WINDOWS_7_CLASSIC),
         ("System 7", SYSTEM_7),
     ] {
         for (name, color) in [
@@ -178,11 +178,19 @@ fn light_status_colors_are_readable_as_text() {
             assert!(ratio >= 4.5, "{theme}: {name} is {ratio:.2}:1 on surface");
         }
     }
-    // And a title on the bar it is written on, at both ends.
+    // And a title on the bar it is written on: on all of it if it is centred. One at
+    // the left is on the bar's first color; Windows 2000's fades out under it.
     for theme in BuiltinTheme::ALL {
         if let Some(title) = theme.chrome().title {
-            for end in [title.from, title.to] {
-                let ratio = contrast(title.ink, end);
+            let mut under: Vec<Color> = title.glass.iter().map(|stop| stop.1).collect();
+            // The thin highlight along the top of the glass is above the text.
+            under.retain(|color| *color != title.glass[0].1);
+            under.push(title.from);
+            if title.layout != TitleLayout::Trailing {
+                under.push(title.to);
+            }
+            for color in under {
+                let ratio = contrast(title.ink, color);
                 assert!(ratio >= 3.0, "{theme}: the title is {ratio:.2}:1");
             }
         }

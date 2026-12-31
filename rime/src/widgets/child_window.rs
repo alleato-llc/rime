@@ -17,13 +17,12 @@
 //!     .into()
 //! ```
 
-use crate::typography::heading;
 use iced::widget::{center, column, container, opaque, row, stack, Space};
-use iced::{Alignment, Border, Color, Element, Length, Shadow, Vector};
+use iced::{border, Alignment, Border, Color, Element, Length, Shadow, Vector};
 
-use super::edge::{edged, title_patch, titled, Surface};
-use super::title_bar::{window_button, Glyph, BUTTON, GAP, HEIGHT};
-use crate::theme::{chrome, tokens};
+use super::edge::{edged, titled, Surface, STRIPE_INSET};
+use super::title_bar::{buttons_width, title_text, window_buttons, Glyph, HEIGHT};
+use crate::theme::{chrome, tokens, Edges, TitleLayout};
 
 /// The close button's id, for tests to find it by: it shows a glyph, not
 /// a word. One child window open at a time.
@@ -31,8 +30,6 @@ pub const CLOSE: &str = "rime-child-window-close";
 
 /// The window's corner radius, as macOS draws a window's.
 const RADIUS: f32 = 10.0;
-/// The title's size, as the parent's title bar draws it.
-const TITLE_SIZE: f32 = 13.0;
 /// Room kept between the window and the parent's edges.
 const MARGIN: f32 = 24.0;
 
@@ -94,38 +91,54 @@ impl<'a, M> ChildWindow<'a, M> {
 impl<'a, M: Clone + 'a> From<ChildWindow<'a, M>> for Element<'a, M> {
     fn from(w: ChildWindow<'a, M>) -> Self {
         let (p, c) = (tokens(), chrome());
-        // The strip as the parent's title bar lays it out: the button on
-        // the left, the title centred on the window, as much room on the
-        // right as the button takes on the left.
-        let side = GAP + BUTTON + GAP;
-        let strip = row![
-            container(container(window_button(CLOSE, Glyph::Close, w.on_close)))
-                .padding(iced::Padding::ZERO.left(GAP))
-                .width(Length::Fixed(side))
-                .center_y(Length::Fill),
-            container(title_patch(
-                heading(w.title)
-                    .size(TITLE_SIZE)
-                    .color(c.title.map_or(p.muted, |title| title.ink)),
-                c.title,
-            ))
-            .center_x(Length::Fill)
-            .center_y(Length::Fill),
-            Space::new().width(Length::Fixed(side)),
-        ]
+        // The strip as the parent's title bar lays it out: the button at the end
+        // the theme has it, and a centred title centred on the window, as much room
+        // on the one side as the button takes on the other.
+        let button = vec![(CLOSE, Glyph::Close, w.on_close)];
+        let side = Length::Fixed(buttons_width(&button));
+        let button = container(window_buttons(button))
+            .width(side)
+            .center_y(Length::Fill);
+        let title = title_text(w.title, None, c.title);
+        let strip = if c.title_layout() == TitleLayout::Trailing {
+            row![title, button]
+        } else {
+            row![button, title, Space::new().width(side)]
+        }
         .height(Length::Fixed(HEIGHT))
         .align_y(Alignment::Center);
-        // The painted strip stops short of the window's own edge.
+        // Its top corners, and all four in the house look.
+        let corners = match c.title {
+            Some(title) => border::top(title.radius),
+            None => border::radius(c.corner(RADIUS)),
+        };
+        let bevelled = matches!(c.edges, Edges::Bevel(_));
         let strip: Element<'a, M> = match c.title {
-            Some(title) => container(titled(strip, title)).padding(3).into(),
+            // Inside the window's own edge: a bevel and a line of gray, or one line.
+            Some(title) => {
+                let edge = if bevelled { 3.0 } else { 1.0 };
+                let radius = (title.radius - edge).max(0.0);
+                container(titled(strip, title, radius, STRIPE_INSET))
+                    .padding(iced::Padding::new(edge).bottom(0))
+                    .into()
+            }
             None => strip.into(),
+        };
+        // A window under a colored title has its frame in that color.
+        let line = match c.title {
+            Some(title) if !title.stripes => title.from,
+            _ => p.hairline,
         };
         let mut chrome = column![strip];
         if let Some(toolbar) = w.toolbar {
             chrome = chrome.push(
-                container(toolbar)
-                    .center_x(Length::Fill)
-                    .padding(iced::Padding::ZERO.bottom(10).left(16).right(16)),
+                container(toolbar).center_x(Length::Fill).padding(
+                    iced::Padding::ZERO
+                        .top(if c.title.is_some() { 10 } else { 0 })
+                        .bottom(10)
+                        .left(16)
+                        .right(16),
+                ),
             );
         }
         let hairline = p.hairline;
@@ -143,11 +156,11 @@ impl<'a, M: Clone + 'a> From<ChildWindow<'a, M>> for Element<'a, M> {
             .width(Length::Fixed(w.width))
             .style(move |_| container::Style {
                 background: Some(p.bg.into()),
-                border: c.border(Border {
-                    color: p.hairline,
-                    width: 1.0,
-                    radius: RADIUS.into(),
-                }),
+                border: Border {
+                    color: line,
+                    width: if bevelled { 0.0 } else { 1.0 },
+                    radius: corners,
+                },
                 shadow: c.shadow(Shadow {
                     color: Color {
                         a: if p.is_dark() { 0.55 } else { 0.3 },

@@ -2,12 +2,11 @@ use super::*;
 use crate::theme::{builtin_themes, WINDOWS_95_CHROME, WINDOWS_XP_CHROME};
 
 /// The built-in themes that come with a chrome.
-const RETRO: [&str; 6] = [
+const RETRO: [&str; 5] = [
     "Windows 95",
     "Windows 98",
+    "Windows 2000",
     "Windows XP",
-    "Windows XP Classic",
-    "Windows 7 Classic",
     "System 7",
 ];
 
@@ -82,8 +81,17 @@ fn corners_follow_the_chrome() {
     let luna = Chrome::for_theme("Windows XP");
     assert_eq!(
         (luna.corner(12.0), luna.corner(4.0), luna.round(9.0)),
-        (8.0, 4.0, 9.0)
+        (4.0, 4.0, 9.0)
     );
+    // Its fields are square, and lined in blue-gray until they have the focus.
+    let house = Border {
+        color: Color::BLACK,
+        width: 1.0,
+        radius: 8.0.into(),
+    };
+    assert_eq!(luna.field_border(house, false), house.rounded(0.0));
+    assert_ne!(luna.field_border(house, true).color, house.color);
+    assert_eq!(Chrome::SOFT.field_border(house, true), house);
     // System 7: square windows, rounded buttons.
     let system = Chrome::for_theme("System 7");
     assert_eq!((system.corner(12.0), system.button_corner(8.0)), (0.0, 8.0));

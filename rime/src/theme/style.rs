@@ -49,7 +49,8 @@ pub fn field_style(
 ) -> impl Fn(&Theme, text_input::Status) -> text_input::Style + Copy {
     move |theme, status| {
         let mut s = input_style(theme, status);
-        s.border = chrome.border(s.border);
+        let quiet = !matches!(status, text_input::Status::Focused { .. });
+        s.border = chrome.field_border(s.border, quiet);
         if let (false, iced::Background::Color(fill)) = (chrome.is_soft(), s.background) {
             s.background = chrome.field(fill).into();
         }
@@ -63,7 +64,8 @@ pub fn dropdown_style(
 ) -> impl Fn(&Theme, pick_list::Status) -> pick_list::Style + Copy {
     move |theme, status| {
         let mut s = pick_style(theme, status);
-        s.border = chrome.border(s.border);
+        let quiet = !matches!(status, pick_list::Status::Opened { .. });
+        s.border = chrome.field_border(s.border, quiet);
         if let (false, iced::Background::Color(fill)) = (chrome.is_soft(), s.background) {
             s.background = chrome.field(fill).into();
         }

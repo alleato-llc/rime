@@ -183,12 +183,13 @@ it offers whatever rime ships, today's and tomorrow's.
 
 ### Retro themes, and the chrome channel
 
-`Windows 95`, `Windows 98`, `Windows XP`, `Windows XP Classic`, `Windows 7
-Classic` and `System 7` are modeled on
-[RetroUIKit](https://github.com/alleato-llc/retro-ui-kit)'s. Their character is
-shape as much as color, so each has a `Chrome` beside its `Palette`: bevels or
-frames in place of soft shadows, square corners, white fields sunk into a gray
-window, a painted title bar. `BuiltinTheme::enter` opens both. By hand:
+`Windows 95`, `Windows 98`, `Windows 2000`, `Windows XP` and `System 7` have the
+systems' own default colors. (XP and 7 with the classic theme switched on looked
+like 2000.) Their character is shape as much as color, so each has a `Chrome`
+beside its `Palette`: bevels or frames in place of soft shadows, square corners,
+white fields sunk into a gray window, and a painted title bar with the title and
+the window's buttons where that system had them. `BuiltinTheme::enter` opens both.
+By hand:
 
 ```rust
 let _palette = theme::enter(palette);

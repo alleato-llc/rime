@@ -6,17 +6,19 @@
 //! tab strip and the footer matches every other status bar.
 
 use crate::typography::heading;
-use iced::widget::{column, container, Row, Space};
+use iced::widget::{column, container, themer, Row, Space};
 use iced::{Element, Length};
 
 use super::edge::{title_patch, titled};
-use crate::theme::{chrome, tokens};
+use crate::theme::{chrome, on_fill, tokens, Palette, TitlePaint};
 use crate::widgets::{status_bar, TAB_BAR_HEIGHT};
 
 /// A surface band at [`TAB_BAR_HEIGHT`]: an inked `label` on the left, then the
 /// `controls` (e.g. `button::ghost(…)`) pushed to the right edge. The fixed height
 /// makes it line up with the main window's tab strip.
 pub fn title_strip<'a, M: 'a>(label: &str, controls: Vec<Element<'a, M>>) -> Element<'a, M> {
+    /// The room at either end of the band.
+    const INSET: f32 = 12.0;
     let p = tokens();
     let paint = chrome().title;
     let mut bar = Row::new()
@@ -26,25 +28,46 @@ pub fn title_strip<'a, M: 'a>(label: &str, controls: Vec<Element<'a, M>>) -> Ele
                 .size(13)
                 .color(paint.map_or(p.ink, |title| title.ink)),
             paint,
+            8.0,
         ))
         .push(Space::new().width(Length::Fill));
     for c in controls {
-        // A control is drawn for the window's gray, not the title's blue.
         bar = bar.push(match paint {
-            Some(_) => container(c)
-                .style(move |_| container::background(p.surface))
-                .into(),
+            Some(title) => title_patch(on_title(c, title, p), paint, 0.0),
             None => c,
         });
     }
     let bar = container(bar)
         .width(Length::Fill)
         .height(Length::Fixed(TAB_BAR_HEIGHT))
-        .padding([0, 12]);
+        .padding([0.0, INSET]);
     match paint {
-        Some(title) => titled(bar, title),
+        // The stripes start and end with what is on them.
+        Some(title) => titled(bar, title, 0.0, INSET),
         None => bar.style(move |_| container::background(p.surface)).into(),
     }
+}
+
+/// A control as it should look on a painted title: a borderless button takes its
+/// label's color from the iced theme, which is made for the window's gray.
+fn on_title<'a, M: 'a>(control: Element<'a, M>, title: TitlePaint, p: Palette) -> Element<'a, M> {
+    // Controls are at the right, where Windows 2000's bar has faded to a pale blue that
+    // its white title could not be read on.
+    let faded = title.glass.is_empty()
+        && title.from != title.to
+        && on_fill(title.to) != on_fill(title.from);
+    let (under, ink) = if faded {
+        (title.to, on_fill(title.to))
+    } else {
+        (title.from, title.ink)
+    };
+    let on_bar = Palette {
+        ink,
+        bg: under,
+        surface: under,
+        ..p
+    };
+    themer(Some(on_bar.iced_theme("title")), control).into()
 }
 
 /// A whole torn-off-window frame: a [`title_strip`] header (`title` + `controls`), a

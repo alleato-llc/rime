@@ -29,12 +29,15 @@ mod style;
 
 pub use appearance::{Accent, Appearance};
 pub use builtin::{BuiltinTheme, ThemeScope};
-pub use chrome::{chrome, enter_chrome, Bevel, Chrome, ChromeScope, Edges, Frame, TitlePaint};
+pub use chrome::{
+    chrome, enter_chrome, Bevel, Chrome, ChromeScope, Edges, Frame, TitleButtons, TitleLayout,
+    TitlePaint,
+};
 pub use palettes::{
     builtin_themes, DRACULA, GITHUB, GRUVBOX_DARK, MACOS_DARK, MACOS_LIGHT, NEON_NIGHTS, NORD,
-    PHOSPHOR, SOLARIZED_DARK, SOLARIZED_LIGHT, SYSTEM_7, SYSTEM_7_CHROME, WINDOWS_7_CLASSIC,
-    WINDOWS_7_CLASSIC_CHROME, WINDOWS_95, WINDOWS_95_CHROME, WINDOWS_98, WINDOWS_98_CHROME,
-    WINDOWS_XP, WINDOWS_XP_CHROME, WINDOWS_XP_CLASSIC, WINDOWS_XP_CLASSIC_CHROME,
+    PHOSPHOR, SOLARIZED_DARK, SOLARIZED_LIGHT, SYSTEM_7, SYSTEM_7_CHROME, WINDOWS_2000,
+    WINDOWS_2000_CHROME, WINDOWS_95, WINDOWS_95_CHROME, WINDOWS_98, WINDOWS_98_CHROME, WINDOWS_XP,
+    WINDOWS_XP_CHROME,
 };
 pub use registry::{NamedTheme, ThemeRegistry};
 pub(crate) use style::menu_row;

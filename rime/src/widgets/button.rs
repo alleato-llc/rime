@@ -143,7 +143,7 @@ fn retro(p: Palette, chrome: Chrome, role: Role, status: button::Status) -> butt
             color: if role == Role::Primary {
                 p.accent
             } else {
-                p.hairline
+                frame.button_line
             },
             width: if role == Role::Primary { 2.0 } else { 1.0 },
             radius: frame.button_radius.into(),

@@ -7,8 +7,9 @@ so current work lives under **Unreleased**.
 ## [Unreleased]
 
 ### Added
-- **Six retro themes**: Windows 95, 98, XP, XP Classic and 7 Classic, and
-  System 7, after RetroUIKit's. They join `builtin_themes()`, so an app that
+- **Five retro themes**: Windows 95, 98, 2000 and XP, and System 7, in the
+  systems' own default colors. Their title bars have the title and the window's
+  buttons where each system had them (`TitleLayout`). They join `builtin_themes()`, so an app that
   loops over the whole catalog now shows them; `BuiltinTheme` is how to list
   the ones it wants.
 - **`theme::BuiltinTheme`**: the built-in themes as values, so an app declares
