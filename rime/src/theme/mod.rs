@@ -43,6 +43,7 @@ pub use registry::{NamedTheme, ThemeRegistry};
 pub(crate) use style::menu_row;
 pub use style::{
     dropdown_style, editor_style, field_style, input_style, mix, on_fill, pick_style, rounded,
+    scroll_style,
 };
 
 /// The nine semantic colors every component draws with — one coherent set per

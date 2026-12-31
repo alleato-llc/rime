@@ -22,7 +22,7 @@
 
 use std::cell::Cell;
 
-use iced::widget::text::IntoFragment;
+use iced::widget::text::{IntoFragment, Shaping};
 use iced::widget::Text;
 use iced::Font;
 
@@ -93,10 +93,26 @@ pub fn heading<'a>(content: impl IntoFragment<'a>) -> Text<'a> {
 
 fn with(text: Text<'_>, font: Option<Font>) -> Text<'_> {
     match font {
-        Some(font) => text.font(font),
+        Some(font) => text.font(font).shaping(shaping(font)),
         None => text,
     }
 }
+
+/// How text in `font` is shaped. iced looks for a missing character in other fonts only
+/// in text that is not all ASCII, taking any font to have that much; the embedded retro
+/// ones do not (Sysfont has no `%`).
+pub(crate) fn shaping(font: Font) -> Shaping {
+    #[cfg(feature = "retro-fonts")]
+    if [retro::W95FA, retro::SYSFONT].contains(&font) {
+        return Shaping::Advanced;
+    }
+    let _ = font;
+    Shaping::default()
+}
+
+#[cfg(feature = "retro-fonts")]
+#[path = "retro_fonts.rs"]
+pub mod retro;
 
 #[cfg(test)]
 #[path = "typography_tests.rs"]

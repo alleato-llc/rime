@@ -11,7 +11,7 @@ use std::borrow::Borrow;
 use iced::widget::{container, opaque, pick_list, stack, PickList, Space};
 use iced::{Alignment, Border, Element, Length, Padding, Pixels, Theme};
 
-use super::edge::{edged, Surface};
+use super::edge::{down_arrow, edged, Surface};
 use crate::theme::{chrome, dropdown_style, on_fill, tokens, Edges};
 
 /// Side of the square cap, in logical pixels.
@@ -75,7 +75,9 @@ where
         })
         .style(dropdown_style(chrome()));
     let list = match crate::typography::fonts().body {
-        Some(font) => list.font(font),
+        Some(font) => list
+            .font(font)
+            .text_shaping(crate::typography::shaping(font)),
         None => list,
     };
     Select {
@@ -140,23 +142,27 @@ where
         };
         // The glyph's text box is the cap's own width with the glyph centred
         // in it, so the chevrons stay centred whatever size they are drawn at.
-        let cap = container(
+        let glyph: Element<'a, M> = if c.is_soft() {
             crate::icons::icon(crate::icons::glyph::CHEVRONS_UP_DOWN)
                 .size(13)
                 .width(Length::Fixed(CAP))
                 .align_x(iced::alignment::Horizontal::Center)
                 .align_y(iced::alignment::Vertical::Center)
-                .color(chevrons),
-        )
-        .center(Length::Fixed(CAP))
-        .style(move |_theme| container::Style {
-            background: Some(cap_fill.into()),
-            border: Border {
-                radius: c.corner(5.0).into(),
-                ..Border::default()
-            },
-            ..container::Style::default()
-        });
+                .color(chevrons)
+                .into()
+        } else {
+            down_arrow(chevrons)
+        };
+        let cap = container(glyph)
+            .center(Length::Fixed(CAP))
+            .style(move |_theme| container::Style {
+                background: Some(cap_fill.into()),
+                border: Border {
+                    radius: c.corner(5.0).into(),
+                    ..Border::default()
+                },
+                ..container::Style::default()
+            });
         // The cap layer only draws: it has no mouse interaction of its own,
         // so the stack hands every press through to the pick list beneath,
         // including presses on the cap.

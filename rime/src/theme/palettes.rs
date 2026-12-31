@@ -275,6 +275,7 @@ pub const WINDOWS_XP_CHROME: Chrome = Chrome {
         field: Color::WHITE,
         field_line: Color::from_rgb8(0x7f, 0x9d, 0xb9),
         button_line: Color::from_rgb8(0x00, 0x3c, 0x74),
+        mark: Color::from_rgb8(0x21, 0xa1, 0x21),
     }),
     title: Some(TitlePaint {
         glass: &[
@@ -312,6 +313,7 @@ pub const SYSTEM_7_CHROME: Chrome = Chrome {
         field: Color::WHITE,
         field_line: Color::BLACK,
         button_line: Color::BLACK,
+        mark: Color::BLACK,
     }),
     title: Some(TitlePaint {
         from: Color::WHITE,

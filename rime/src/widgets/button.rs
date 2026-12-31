@@ -22,7 +22,7 @@
 //! message is cloned by iced on each press, hence the `Clone` bound.
 
 use crate::typography::text;
-use iced::widget::button;
+use iced::widget::{button, container};
 use iced::{Element, Length, Padding, Theme};
 
 use super::edge::{pressed_edge, Surface};
@@ -37,6 +37,9 @@ type BaseStyle = fn(&Theme, button::Status) -> button::Style;
 /// iced's, then let it convert into an `Element`.
 pub struct Button<'a, M> {
     inner: button::Button<'a, M>,
+    width: Length,
+    height: Length,
+    padding: Padding,
     /// The edge a bevelled chrome draws; `None` for the borderless kinds.
     edge: Option<Surface>,
     enabled: bool,
@@ -46,6 +49,9 @@ impl<'a, M: Clone + 'a> Button<'a, M> {
     fn new(content: impl Into<Element<'a, M>>, on_press: M) -> Self {
         Self {
             inner: button::Button::new(content).on_press(on_press),
+            width: Length::Shrink,
+            height: Length::Shrink,
+            padding: button::DEFAULT_PADDING,
             edge: None,
             enabled: true,
         }
@@ -77,19 +83,19 @@ impl<'a, M: Clone + 'a> Button<'a, M> {
 
     /// Set the width.
     pub fn width(mut self, width: impl Into<Length>) -> Self {
-        self.inner = self.inner.width(width);
+        self.width = width.into();
         self
     }
 
     /// Set the height.
     pub fn height(mut self, height: impl Into<Length>) -> Self {
-        self.inner = self.inner.height(height);
+        self.height = height.into();
         self
     }
 
     /// Set the room around the label.
     pub fn padding(mut self, padding: impl Into<Padding>) -> Self {
-        self.inner = self.inner.padding(padding);
+        self.padding = padding.into();
         self
     }
 
@@ -110,12 +116,55 @@ impl<'a, M: Clone + 'a> Button<'a, M> {
 
 impl<'a, M: Clone + 'a> From<Button<'a, M>> for Element<'a, M> {
     fn from(b: Button<'a, M>) -> Self {
-        match b.edge {
-            Some(edge) => pressed_edge(b.inner, edge, b.enabled),
-            None => b.inner.into(),
-        }
+        let ring = match chrome().edges {
+            Edges::Frame(frame) if frame.invert && b.edge == Some(Surface::Default) => Some(frame),
+            _ => None,
+        };
+        let inner = b.inner.width(b.width).height(b.height);
+        let Some(frame) = ring else {
+            let inner = inner.padding(b.padding);
+            return match b.edge {
+                Some(edge) => pressed_edge(inner, edge, b.enabled),
+                None => inner.into(),
+            };
+        };
+        // System 7's ring around the button Enter would press. It takes its room from
+        // the button's own padding, so the whole is as large as in any other theme.
+        let less = |side: f32| (side - RING).max(0.0);
+        let inside = |length| match length {
+            Length::Fixed(length) => Length::Fixed(less(length)),
+            _ => length,
+        };
+        let inner = inner
+            .width(match b.width {
+                Length::Fixed(_) => Length::Fill,
+                width => width,
+            })
+            .height(inside(inside(b.height)))
+            .padding(Padding {
+                top: less(b.padding.top),
+                right: less(b.padding.right),
+                bottom: less(b.padding.bottom),
+                left: less(b.padding.left),
+            });
+        container(inner)
+            .padding(RING)
+            .width(b.width)
+            .style(move |_theme| container::Style {
+                border: iced::Border {
+                    color: frame.button_line,
+                    width: RING - 1.0,
+                    radius: (frame.button_radius + RING - 1.0).into(),
+                },
+                ..container::Style::default()
+            })
+            .into()
     }
 }
+
+/// The room System 7's ring takes on each side: three pixels, and one between it and
+/// the button.
+const RING: f32 = 4.0;
 
 /// What a button is for, which a retro chrome shows by its edge or its label:
 /// those systems had one color of button.
@@ -139,13 +188,11 @@ fn retro(p: Palette, chrome: Chrome, role: Role, status: button::Status) -> butt
         ..button::Style::default()
     };
     if let Edges::Frame(frame) = chrome.edges {
+        // System 7 has its ring instead.
+        let marked = role == Role::Primary && !frame.invert;
         style.border = iced::Border {
-            color: if role == Role::Primary {
-                p.accent
-            } else {
-                frame.button_line
-            },
-            width: if role == Role::Primary { 2.0 } else { 1.0 },
+            color: if marked { p.accent } else { frame.button_line },
+            width: if marked { 2.0 } else { 1.0 },
             radius: frame.button_radius.into(),
         };
         if pressed && frame.invert {

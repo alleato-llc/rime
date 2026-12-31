@@ -32,6 +32,8 @@ native = [
   "dep:raw-window-handle",
 ]
 app-icon = ["dep:resvg", "dep:png"]
+# The retro themes' typefaces (45 KB): `typography::retro`.
+retro-fonts = []
 
 # The frosted window background (an NSVisualEffectView behind the content).
 # iced can make a window transparent but has no API for the material;

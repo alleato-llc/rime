@@ -65,6 +65,8 @@ pub struct Frame {
     pub field_line: Color,
     /// The line around a push button.
     pub button_line: Color,
+    /// A check mark, and a progress bar in the accent color: green in XP.
+    pub mark: Color,
 }
 
 /// The tones of a bevel, from the lit edge to the dark one.

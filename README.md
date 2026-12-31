@@ -199,9 +199,23 @@ let _chrome = theme::enter_chrome(Chrome::for_theme(name));
 Without the second line a retro theme is its colors in the house shape. Every
 other theme's chrome is `Chrome::SOFT`, the house look, and the default. A
 composite of your own follows along with `edged(content, Surface::Raised)` and
-`theme::chrome().border(..)`. Build the iced theme with `surface_theme`. Fonts
-stay yours to choose (`typography::enter`), and widgets you style yourself keep
-your style.
+`theme::chrome().border(..)`. Build the iced theme with `surface_theme`. Widgets
+you style yourself keep your style; for a `scrollable` use `widgets::scroll`, or
+`theme::scroll_style()` on your own.
+
+A theme does not choose the fonts. The `retro-fonts` feature embeds two that suit
+(45 KB): W95FA for Windows 95 and 98, and Sysfont for System 7. Load
+`typography::retro::FONT_BYTES`, then beside the theme:
+
+```rust
+let _fonts = typography::enter(typography::retro::fonts_for(theme));
+```
+
+Windows 2000 and XP name Tahoma and Trebuchet, which are not free to embed: Windows
+and macOS have them, and elsewhere another sans-serif stands in. The embedded two are
+by Alina Sava, under the SIL Open Font License; ship its text
+(`rime/src/assets/retro/OFL.txt`) with an app that uses them. They have few
+characters beyond Western European ones, and what they lack is drawn in another font.
 
 ### Beyond the palette: a user-theme registry
 
@@ -281,7 +295,8 @@ cargo run -p rime-demo
 - `autocomplete_field` — text input with a suggestion popup; `suggestion_list`
   is the popup alone, for hosts that need it floated above the input instead
   of below
-- `toggle` — switch row
+- `toggle` — switch row; a check box in a retro theme
+- `checkbox` — a box to tick, and its label
 - `stepper` — value, then a joined − | + control
 - `code_editor` — iced's text editor with parts of its text in other colours
   (`Ink`) and parts marked with a background (`Mark`), given as byte ranges;
@@ -291,6 +306,7 @@ cargo run -p rime-demo
 ### Layout & surfaces
 
 - `card` — bordered, radius, shadow, palette-aware surface
+- `scroll` — content that scrolls, with a bar in the theme's shape
 - `header_row`
 - `section` / `caption` (muted sub-heading)
 - `status_bar` — left/right footer bar

@@ -39,9 +39,10 @@ where
             let oc = on_change.clone();
             row![
                 text(glyph).size(11).color(p.muted),
-                slider(0.0..=255.0, value, move |v| oc(make(color, v)))
-                    .step(1.0_f32)
-                    .style(super::slider::plain_style(c)),
+                super::slider::dressed(
+                    slider(0.0..=255.0, value, move |v| oc(make(color, v))).step(1.0_f32),
+                    value / 255.0,
+                ),
             ]
             .spacing(4)
             .align_y(iced::Alignment::Center)

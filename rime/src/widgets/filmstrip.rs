@@ -8,12 +8,13 @@
 //! stays stateless. A strip renders what it is handed and reports clicks.
 
 use crate::typography::text;
-use iced::widget::{column, container, mouse_area, row, scrollable, Space};
+use iced::widget::{column, container, mouse_area, row, Space};
 use iced::{Border, Element, Length, Padding};
 
 use crate::theme::{chrome, tokens};
 use crate::widgets::checkerboard;
 use crate::widgets::image_view::{self, Scaling, Texture};
+use crate::widgets::scroll;
 
 /// Height of the image area. The width follows from each item's aspect ratio.
 pub const DEFAULT_THUMBNAIL_HEIGHT: f32 = 72.0;
@@ -191,10 +192,9 @@ pub fn filmstrip_with<'a, M: 'a + Clone>(
         strip = strip.push(mouse_area(cell).on_press(on_select(index)));
     }
 
-    scrollable(container(strip).padding(Padding::from([6, 4])))
-        .direction(scrollable::Direction::Horizontal(
-            scrollable::Scrollbar::new().width(6).scroller_width(6),
-        ))
+    scroll(container(strip).padding(Padding::from([6, 4])))
+        .horizontal()
+        .thickness(6.0)
         .width(Length::Fill)
         .into()
 }

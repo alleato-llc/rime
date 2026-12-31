@@ -2,7 +2,7 @@
 //! corner radius. A "style" in iced is `fn(&Theme, Status) -> SomeStyle`; these
 //! wrap the iced defaults so the one knob — radius — lives in one place.
 
-use iced::widget::{button, pick_list, text_editor, text_input};
+use iced::widget::{button, pick_list, scrollable, text_editor, text_input};
 use iced::Theme;
 
 use super::{chrome, Chrome, Edges};
@@ -69,6 +69,51 @@ pub fn dropdown_style(
         if let (false, iced::Background::Color(fill)) = (chrome.is_soft(), s.background) {
             s.background = chrome.field(fill).into();
         }
+        s
+    }
+}
+
+/// iced's `scrollable` style in the active palette and [`Chrome`], read now: iced's
+/// own in the house look, a solid bar in a retro one. The kit's
+/// [`scroll`](crate::widgets::scroll) uses it, and gives the thumb its bevel.
+pub fn scroll_style() -> impl Fn(&Theme, scrollable::Status) -> scrollable::Style + Copy {
+    let (p, chrome) = (super::tokens(), chrome());
+    move |theme, status| {
+        let mut s = scrollable::default(theme, status);
+        let (track, line, thumb) = match chrome.edges {
+            Edges::Soft => return s,
+            // Windows chequered the track in the face's gray and white.
+            Edges::Bevel(bevel) => (mix(bevel.face, bevel.highlight, 0.5), None, bevel.face),
+            // System 7's gray track, or XP's pale blue thumb.
+            Edges::Frame(frame) if frame.invert => {
+                (mix(p.bg, p.ink, 0.2), Some(p.ink), frame.field)
+            }
+            Edges::Frame(frame) => (
+                mix(p.bg, frame.field, 0.6),
+                Some(mix(p.accent, frame.field, 0.45)),
+                mix(p.accent, frame.field, 0.72),
+            ),
+        };
+        let border = |radius: f32| iced::Border {
+            color: line.unwrap_or(iced::Color::TRANSPARENT),
+            width: if line.is_some() { 1.0 } else { 0.0 },
+            radius: chrome.button_corner(radius).into(),
+        };
+        let square = matches!(chrome.edges, Edges::Frame(frame) if frame.invert);
+        let rail = scrollable::Rail {
+            background: Some(track.into()),
+            border: if square {
+                border(0.0)
+            } else {
+                iced::Border::default()
+            },
+            scroller: scrollable::Scroller {
+                background: thumb.into(),
+                border: border(if square { 0.0 } else { 2.0 }),
+            },
+        };
+        s.vertical_rail = rail;
+        s.horizontal_rail = rail;
         s
     }
 }

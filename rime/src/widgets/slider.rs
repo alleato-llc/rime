@@ -9,24 +9,49 @@ use crate::typography::text;
 use iced::widget::{row, slider as islider};
 use iced::{Alignment, Border, Color, Element, Length};
 
-use crate::theme::{chrome, tokens, Chrome};
+use super::edge::{slider_edge, THUMB};
+use crate::theme::{chrome, tokens, Chrome, Edges};
 
-/// iced's own slider style with the active chrome's knob, for the kit's bare
-/// sliders (a channel of a color, a player's seek bar).
-pub(super) fn plain_style(
-    chrome: Chrome,
-) -> impl Fn(&iced::Theme, islider::Status) -> islider::Style + Copy {
-    move |theme, status| {
-        let mut s = islider::default(theme, status);
-        if chrome.round(1.0) == 0.0 {
-            s.rail.border.radius = 0.0.into();
-            s.handle.shape = islider::HandleShape::Rectangle {
-                width: 9,
-                border_radius: 0.0.into(),
-            };
-        }
-        s
+/// `slider` at `fraction` of its range, in the active chrome: iced's own look for the
+/// kit's bare sliders (a channel of a color, a player's seek bar) in the house one.
+pub(super) fn dressed<'a, M: Clone + 'a>(
+    slider: islider::Slider<'a, f32, M>,
+    fraction: f32,
+) -> Element<'a, M> {
+    match retro_style(chrome()) {
+        Some(style) => slider_edge(slider.style(style), fraction),
+        None => slider.into(),
     }
+}
+
+/// The thumb of a chrome other than the house one, and no rail: `slider_edge` draws a
+/// groove in its place.
+fn retro_style(
+    chrome: Chrome,
+) -> Option<impl Fn(&iced::Theme, islider::Status) -> islider::Style + Copy> {
+    let p = tokens();
+    let (radius, border_width, border_color) = match chrome.edges {
+        Edges::Soft => return None,
+        Edges::Frame(frame) => (frame.button_radius.min(2.0), 1.0, frame.button_line),
+        Edges::Bevel(_) => (0.0, 0.0, Color::TRANSPARENT),
+    };
+    // System 7's window is as white as its thumb, which its line alone tells apart.
+    Some(move |_theme: &iced::Theme, _status| islider::Style {
+        rail: islider::Rail {
+            backgrounds: (Color::TRANSPARENT.into(), Color::TRANSPARENT.into()),
+            width: 4.0,
+            border: Border::default(),
+        },
+        handle: islider::Handle {
+            shape: islider::HandleShape::Rectangle {
+                width: THUMB,
+                border_radius: radius.into(),
+            },
+            background: chrome.face(p.surface).into(),
+            border_width,
+            border_color,
+        },
+    })
 }
 
 /// A `label` + slider over `range` at `value`, with a right-aligned `readout`
@@ -42,7 +67,7 @@ where
     M: Clone + 'a,
     F: Fn(f32) -> M + 'a,
 {
-    let (p, c) = (tokens(), chrome());
+    let p = tokens();
     // A continuous control: default to ~1% granularity across the range. (iced's
     // slider defaults to a step of 1.0, which would snap a 0..=1 range to just its
     // endpoints — only the readout would ever read 0% or 100%.)
@@ -63,43 +88,34 @@ where
     // A thin rail, accent up to the handle and neutral after it, under a white
     // knob with a hairline edge: the knob stays visible on the accent and on
     // the rail in every theme.
-    // Where nothing is round, neither is the knob: an upright thumb, its edge
-    // dark enough to hold it (iced draws it, so it cannot be bevelled).
-    let square = c.round(1.0) == 0.0;
     let style = move |_theme: &iced::Theme, _status| islider::Style {
         rail: islider::Rail {
             backgrounds: (p.accent.into(), p.fill(2.2).into()),
             width: 4.0,
             border: Border {
-                radius: c.round(2.0).into(),
+                radius: 2.0.into(),
                 ..Border::default()
             },
         },
         handle: islider::Handle {
-            shape: if square {
-                islider::HandleShape::Rectangle {
-                    width: 11,
-                    border_radius: 0.0.into(),
-                }
-            } else {
-                islider::HandleShape::Circle { radius: 9.0 }
-            },
-            background: c.face(Color::WHITE).into(),
+            shape: islider::HandleShape::Circle { radius: 9.0 },
+            background: Color::WHITE.into(),
             border_width: 1.0,
-            border_color: if square {
-                p.ink
-            } else if p.is_dark() {
+            border_color: if p.is_dark() {
                 Color::TRANSPARENT
             } else {
                 p.hairline
             },
         },
     };
-    r.push(
+    let span = range.end() - range.start();
+    let fraction = (value - range.start()) / span.max(f32::MIN_POSITIVE);
+    r.push(dressed(
         islider::Slider::new(range, value, on_change)
             .step(step)
             .style(style),
-    )
+        fraction,
+    ))
     .push(
         text(readout.into())
             .size(12)

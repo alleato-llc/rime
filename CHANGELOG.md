@@ -20,6 +20,16 @@ so current work lives under **Unreleased**.
   beside the palette's colors: soft (the default, unchanged), framed or
   bevelled, with a painted title bar. **`edged`** gives a host's own panels the
   same edge.
+- **Retro controls**: in a retro theme a `toggle` is a check box, a `meter` is
+  a progress bar of blocks (solid in System 7), sliders have a raised thumb in
+  a groove, `tabs` are notebook tabs, a dropdown has its small arrow, a group
+  is a two-line groove, a pressed button's label moves with it, and System 7's
+  default button has its ring. The house look is unchanged.
+- **`checkbox`**: a box to tick, and its label.
+- **`scroll`** and **`theme::scroll_style`**: content that scrolls, with a wide
+  bar beside it in a retro theme and iced's own bar otherwise.
+- **`typography::retro`**, behind the `retro-fonts` feature: W95FA and Sysfont,
+  under the SIL Open Font License, and `fonts_for(theme)`.
 - **`graph`**: a diagram of cards joined by curves that zooms and pans. The
   caller lays it out and keeps the view, which starts as `View::Fit`. Scroll or
   drag to pan, command and scroll to zoom about the pointer.

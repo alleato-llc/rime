@@ -34,12 +34,23 @@ use iced_test::selector::Candidate;
 use iced_test::Simulator;
 
 /// The settings every simulator here uses: iced's defaults plus rime's icon
-/// font, without which every icon is a missing-glyph box.
+/// font (and the retro ones, with their feature), without which every icon is a missing-glyph box.
 pub fn settings() -> iced::Settings {
     iced::Settings {
-        fonts: vec![crate::icons::FONT_BYTES.into()],
+        fonts: fonts(),
         ..iced::Settings::default()
     }
+}
+
+fn fonts() -> Vec<std::borrow::Cow<'static, [u8]>> {
+    let mut fonts = vec![crate::icons::FONT_BYTES.into()];
+    #[cfg(feature = "retro-fonts")]
+    fonts.extend(
+        crate::typography::retro::FONT_BYTES
+            .iter()
+            .map(|f| (*f).into()),
+    );
+    fonts
 }
 
 /// Which renderer draws a headless view.

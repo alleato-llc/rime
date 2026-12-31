@@ -14,14 +14,15 @@ mod windowing;
 use iced::widget::{column, container, row, Space};
 use iced::{Element, Length, Point, Theme, Vector};
 use rime::theme::{self, BuiltinTheme};
+use rime::typography;
 use rime::widgets::spectrogram::{spectrogram, Gradient, History};
 use rime::widgets::{
-    autocomplete_field, bit_grid, button, caption, card, checkerboard, context_menu, filmstrip,
-    grid, header_row, image_view, labeled, line_chart, meter, path_field, pill, player, rename_bar,
-    section, secure_input, segmented, select, shortcut_row, slider, stat, stepper, text_field,
-    title_strip, toggle, tooltip, window_shell, BitBand, CellAlign, FilmstripItem, FilmstripState,
-    GridCell, GridSelection, LineChart, MenuItem, Readout, Rgba, Scaling, SecretHandle, Series,
-    Suggestion, Texture, TooltipPosition, TransportControls,
+    autocomplete_field, bit_grid, button, caption, card, checkbox, checkerboard, context_menu,
+    filmstrip, grid, header_row, image_view, labeled, line_chart, meter, path_field, pill, player,
+    rename_bar, scroll, section, secure_input, segmented, select, shortcut_row, slider, stat,
+    stepper, text_field, title_strip, toggle, tooltip, window_shell, BitBand, CellAlign,
+    FilmstripItem, FilmstripState, GridCell, GridSelection, LineChart, MenuItem, Readout, Rgba,
+    Scaling, SecretHandle, Series, Suggestion, Texture, TooltipPosition, TransportControls,
 };
 use rime::widgets::{
     banner, disclosure, empty_state, hex_view, image_view_fitted, notice, split, Axis, Fixed, Tone,
@@ -117,6 +118,8 @@ struct Gallery {
     /// The second half: records, pickers, windows and overlays.
     windowing: windowing::Windowing,
     shot: Option<shot::Shot>,
+    /// Whether a retro theme's text is in its system's typeface.
+    period_fonts: bool,
 }
 
 /// Synthetic frames for the filmstrip and image showcases: a soft-edged disc
@@ -303,6 +306,7 @@ impl Gallery {
                 .ok()
                 .map(|name| BuiltinTheme::saved(&name, OFFERED)),
             on_surface: std::env::var_os("RIME_DEMO_SURFACE").is_some(),
+            period_fonts: std::env::var_os("RIME_DEMO_PERIOD_FONTS").is_some(),
             // Not the first frame, so the strip shows the accent outline and the
             // tinted fill landing on different cells.
             strip_current: 2,
@@ -331,6 +335,7 @@ impl Gallery {
 #[derive(Debug, Clone)]
 enum Message {
     Theme(BuiltinTheme),
+    PeriodFonts,
     Name(String),
     Amount(f32),
     GridScrolled(Vector),
@@ -369,6 +374,7 @@ impl Gallery {
     fn update(&mut self, message: Message) -> iced::Task<Message> {
         match message {
             Message::Theme(theme) => self.picked = Some(theme),
+            Message::PeriodFonts => self.period_fonts = !self.period_fonts,
             Message::Name(s) => self.name = s,
             Message::Amount(v) => self.amount = v,
             Message::SplitDrag(width) => self.split_width = width,
@@ -476,6 +482,9 @@ impl Gallery {
         // render pass.
         let palette = self.look().palette();
         let _scope = self.look().enter();
+        let _fonts = self
+            .period_fonts
+            .then(|| typography::enter(typography::retro::fonts_for(self.look())));
         let t = theme::tokens();
 
         let body = card(
@@ -484,6 +493,11 @@ impl Gallery {
                 labeled(
                     "Theme",
                     select(OFFERED, Some(self.look()), Message::Theme).width(220),
+                ),
+                checkbox(
+                    "In the typefaces of the time, for a retro theme",
+                    self.period_fonts,
+                    Message::PeriodFonts,
                 ),
                 section("Buttons"),
                 row![
@@ -534,7 +548,12 @@ impl Gallery {
                     self.segment,
                     Message::Segment,
                 )],
-                section("Toggle, stepper, slider, select"),
+                section("Checkbox, toggle, stepper, slider, select"),
+                row![
+                    checkbox("Checked", true, Message::Noop),
+                    checkbox("Not checked", false, Message::Noop),
+                ]
+                .spacing(16),
                 toggle("Replace existing file", self.switch_on, Message::Flip),
                 toggle("Follow system appearance", !self.switch_on, Message::Flip),
                 stepper(
@@ -876,6 +895,19 @@ impl Gallery {
 
                 self.windowing.view().map(Message::Windowing),
 
+                section("Scroll"),
+                caption("A WINDOW ONTO CONTENT, ITS BAR IN THE THEME'S SHAPE"),
+                scroll(
+                    column((1..=12).map(|n| {
+                        typography::text(format!("Line {n} of 12"))
+                            .size(13)
+                            .color(t.ink)
+                            .into()
+                    }))
+                    .spacing(4)
+                    .width(Length::Fill),
+                )
+                .height(110),
                 section("Context menu (with submenu)"),
                 caption("Open a right-click menu whose \"More…\" row flies out a submenu."),
                 button::secondary("Open context menu", Message::OpenMenu),
@@ -885,7 +917,7 @@ impl Gallery {
         );
 
         let content = iced::widget::container(
-            iced::widget::scrollable(
+            scroll(
                 iced::widget::container(body)
                     .padding(24)
                     .max_width(720)
@@ -940,11 +972,14 @@ impl Gallery {
 mod golden_tests;
 
 fn main() -> iced::Result {
-    iced::application(Gallery::new, Gallery::update, Gallery::view)
+    let mut app = iced::application(Gallery::new, Gallery::update, Gallery::view)
         .title("rime gallery")
         .theme(Gallery::theme)
         .subscription(Gallery::subscription)
         .font(rime::icons::FONT_BYTES)
-        .window_size(shot::window_size().unwrap_or(iced::Size::new(760.0, 640.0)))
-        .run()
+        .window_size(shot::window_size().unwrap_or(iced::Size::new(760.0, 640.0)));
+    for font in typography::retro::FONT_BYTES {
+        app = app.font(*font);
+    }
+    app.run()
 }

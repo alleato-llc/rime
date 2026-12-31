@@ -7,7 +7,7 @@
 #![cfg_attr(rustfmt, rustfmt_skip)]
 
 use iced::widget::{
-    button, center, column, container, image, mouse_area, opaque, pick_list, row, slider as rail,
+    button, center, checkbox, column, container, image, mouse_area, opaque, pick_list, row, slider as rail,
     stack, text, text_input, tooltip as tip, Space,
 };
 use iced::{border, Center, Color, ContentFit, Element, Fill, Font, Padding, Shadow, Vector};
@@ -442,6 +442,35 @@ pub fn show_stepper(app: &App) -> Element<'_, Message> {
     .spacing(10)
     .align_y(Center)
     // [/page:stepper]
+    .into()
+}
+
+pub fn show_checkbox(app: &App) -> Element<'_, Message> {
+    let c = colors();
+    // [page:checkbox]
+    checkbox(app.replace)
+        .label("Replace existing file")
+        .on_toggle(|_| Message::Replace)
+        .size(16)
+        .spacing(8)
+        .text_size(13)
+        .style(move |_, status| {
+            let hovered = matches!(status, checkbox::Status::Hovered { .. });
+            let (fill, line) = if app.replace {
+                (c.accent, c.accent)
+            } else if hovered {
+                (c.track, c.hairline)
+            } else {
+                (c.raised, c.hairline)
+            };
+            checkbox::Style {
+                background: fill.into(),
+                icon_color: c.label,
+                border: border::rounded(4).color(line).width(1),
+                text_color: Some(c.ink),
+            }
+        })
+    // [/page:checkbox]
     .into()
 }
 

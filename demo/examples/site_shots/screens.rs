@@ -11,11 +11,11 @@ use rime::widgets::graph::{Card, Edge};
 use rime::widgets::menu::BAR_HEIGHT;
 use rime::widgets::spectrogram::{spectrogram, Gradient, History};
 use rime::widgets::{
-    autocomplete_field, banner, bars, bit_grid, board, button, calendar, caption, card,
+    autocomplete_field, banner, bars, bit_grid, board, button, calendar, caption, card, checkbox,
     checkerboard, child_window, code_editor, color_field, context_menu, date_field, dialog,
     disclosure, empty_state, filmstrip, form_group, form_row, form_switch, graph, header_row,
     hex_view, image_view, labeled, level_meters, line_chart, menu_bar, meter, notice, path_field,
-    pill, player, popover, rename_bar, section, secure_input, segmented, select, settings,
+    pill, player, popover, rename_bar, scroll, section, secure_input, segmented, select, settings,
     shortcut_row, slider, sparkline, split, stat, status_bar, stepper, table, tabs, text_field,
     toggle, tooltip, trimmed, waveform, Axis, BitBand, FilmstripItem, FilmstripState, Fixed, Level,
     LineChart, Menu, MenuItem, Placement, Readout, Rgba, Scaling, SecretHandle, Series, Sparkline,
@@ -43,7 +43,7 @@ pub fn dashboard<'a>() -> Element<'a, Msg> {
                 stat("requests/s", "1,240".to_string()),
             ]
             .spacing(40),
-            line_chart(latency(), 150.0),
+            line_chart(latency(), 140.0),
             meter("Error budget", "26 of 30 used", 0.87, t.warn),
             row![
                 button::primary("Run again", Msg),
@@ -396,7 +396,7 @@ pub fn pickers<'a>() -> Element<'a, Msg> {
                 )),
             ),
         ),
-        toggle("Remind me the day before", true, Msg),
+        checkbox("Remind me the day before", true, Msg),
     ]
     .spacing(16)
     .into()
@@ -610,6 +610,7 @@ pub fn workspace<'a>() -> Element<'a, Msg> {
         .spacing(12),
     )
     .padding(12);
+    let sidebar = scroll(sidebar).height(Length::Fill);
     let page =
         container(
             column![

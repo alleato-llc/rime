@@ -9,7 +9,8 @@ use crate::typography::text;
 use iced::widget::{button, container, mouse_area, scrollable, Row, Space};
 use iced::{Element, Font, Length};
 
-use crate::theme::tokens;
+use super::edge::{edged, Surface};
+use crate::theme::{chrome, scroll_style, tokens, Edges};
 
 /// The strip's rendered height in logical pixels — hosts that lay content beside
 /// the tabs (e.g. a sidebar) can pad by this to align their content tops.
@@ -151,16 +152,23 @@ pub fn tabs<'a, M: Clone + 'a>(
     on_background_press: M,
     style: TabBarStyle,
 ) -> Element<'a, M> {
-    let p = tokens();
+    let (p, c) = (tokens(), chrome());
 
-    let mut strip = Row::new().spacing(2).padding(4);
+    // A retro tab stands on what is under the strip.
+    let foot = if c.is_soft() { 4.0 } else { 0.0 };
+    let mut strip = Row::new()
+        .spacing(2)
+        .padding(iced::Padding::new(4.0).bottom(foot));
     for (i, tab) in tabs.into_iter().enumerate() {
         let label = if tab.dirty {
             format!("● {}", tab.label)
         } else {
             tab.label
         };
-        let color = if i == active {
+        let color = if !c.is_soft() {
+            // A retro tab is told apart by its shape.
+            p.ink
+        } else if i == active {
             if style.highlight_active {
                 p.accent
             } else {
@@ -175,12 +183,12 @@ pub fn tabs<'a, M: Clone + 'a>(
         // below, which fires on mouse-*down*. That early arm is what lets a host begin a
         // drag (tear-off / reorder) on press; an iced `button` would only report on
         // mouse-*up*, by which point the drag gesture is already over.
-        let body = container(
-            text(label)
-                .size(style.text_size)
-                .color(color)
-                .font(Font::MONOSPACE),
-        )
+        let label = text(label).size(style.text_size).color(color);
+        let body = container(if c.is_soft() {
+            label.font(Font::MONOSPACE)
+        } else {
+            label
+        })
         .padding([4, 8]);
         // The close affordance only appears on the hovered tab; otherwise it's a
         // fixed-width spacer so tabs don't jump as the pointer moves across them.
@@ -195,8 +203,9 @@ pub fn tabs<'a, M: Clone + 'a>(
         };
         // Wrap each tab so entering it reports the hover index, and a right-press
         // reports the tab index (the host anchors a context menu there).
+        let tab: Element<'a, M> = Row::new().push(body).push(close).into();
         strip = strip.push(
-            mouse_area(Row::new().push(body).push(close))
+            mouse_area(retro_tab(tab, i == active))
                 .on_press(on_activate(i))
                 .on_enter(on_hover(Some(i)))
                 .on_right_press(on_right_press(i)),
@@ -206,13 +215,17 @@ pub fn tabs<'a, M: Clone + 'a>(
     // The row keeps its *natural* width (tabs at full size, never compressed), and a
     // horizontal scrollable lets it overflow by scrolling rather than squeezing the
     // last tab until its label wraps. A thin scrollbar keeps the bar slim.
-    let strip = strip.align_y(iced::Alignment::Center);
-    let scroller =
-        scrollable(strip)
-            .width(Length::Fill)
-            .direction(scrollable::Direction::Horizontal(
-                scrollable::Scrollbar::new().width(4).scroller_width(4),
-            ));
+    let strip = strip.align_y(if c.is_soft() {
+        iced::Alignment::Center
+    } else {
+        iced::Alignment::End
+    });
+    let scroller = scrollable(strip)
+        .style(scroll_style())
+        .width(Length::Fill)
+        .direction(scrollable::Direction::Horizontal(
+            scrollable::Scrollbar::new().width(4).scroller_width(4),
+        ));
 
     // The scrollable fills the bar width, so a press in the empty area past the last
     // tab (when they don't fill it) bubbles to this mouse_area. A *double*-click there
@@ -233,6 +246,39 @@ pub fn tabs<'a, M: Clone + 'a>(
         }
     })
     .into()
+}
+
+/// `tab` as the tab of a notebook, the active one standing a little higher; as it was
+/// in the house look.
+fn retro_tab<'a, M: 'a>(tab: Element<'a, M>, active: bool) -> Element<'a, M> {
+    let (p, c) = (tokens(), chrome());
+    if c.is_soft() {
+        return tab;
+    }
+    let rise = if active { 2.0 } else { 0.0 };
+    let tab = container(tab)
+        .padding(iced::Padding::ZERO.top(rise))
+        .style(move |_| container::Style {
+            background: Some(
+                match c.edges {
+                    Edges::Frame(frame) if active => frame.field,
+                    Edges::Frame(_) => p.fill(1.0),
+                    _ => p.surface,
+                }
+                .into(),
+            ),
+            border: iced::Border {
+                color: p.hairline,
+                radius: iced::border::top(c.corner(3.0)),
+                width: if matches!(c.edges, Edges::Frame(_)) {
+                    1.0
+                } else {
+                    0.0
+                },
+            },
+            ..container::Style::default()
+        });
+    edged(tab, Surface::Tab)
 }
 
 #[cfg(test)]

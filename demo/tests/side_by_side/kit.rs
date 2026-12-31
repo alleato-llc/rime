@@ -157,6 +157,20 @@ pub fn show_stepper(app: &App) -> Element<'_, Message> {
     .into()
 }
 
+pub fn show_checkbox(app: &App) -> Element<'_, Message> {
+    // [page:checkbox]
+    checkbox("Replace existing file", app.replace, Message::Replace)
+    // [/page:checkbox]
+    .into()
+}
+
+pub fn show_scroll(app: &App) -> Element<'_, Message> {
+    // [page:scroll]
+    scroll(content(app)).height(200)
+    // [/page:scroll]
+    .into()
+}
+
 pub fn show_toggle(app: &App) -> Element<'_, Message> {
     // [page:toggle]
     toggle("Replace existing file", app.replace, Message::Replace)

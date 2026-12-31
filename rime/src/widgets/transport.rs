@@ -387,6 +387,16 @@ pub fn volume_control<'a, M: Clone + 'a>(
     volume_line(level, Box::new(on_change))
 }
 
+/// How tall a slider here is. In the house look, as tall as its line, which its round
+/// knob stands out of; a retro thumb is as tall as its slider.
+fn slider_height() -> f32 {
+    if chrome().is_soft() {
+        SEEK_HEIGHT
+    } else {
+        16.0
+    }
+}
+
 fn volume_line<'a, M: Clone + 'a>(level: f32, on_change: OnLevel<M>) -> Element<'a, M> {
     let p = tokens();
     let speaker = canvas_widget(Drawn {
@@ -398,11 +408,13 @@ fn volume_line<'a, M: Clone + 'a>(level: f32, on_change: OnLevel<M>) -> Element<
     container(
         row![
             speaker,
-            slider(0.0..=1.0, level.clamp(0.0, 1.0), on_change)
-                .step(0.01_f32)
-                .style(super::slider::plain_style(chrome()))
-                .height(SEEK_HEIGHT)
-                .width(Length::Fixed(VOLUME_WIDTH)),
+            super::slider::dressed(
+                slider(0.0..=1.0, level.clamp(0.0, 1.0), on_change)
+                    .step(0.01_f32)
+                    .height(slider_height())
+                    .width(Length::Fixed(VOLUME_WIDTH)),
+                level,
+            ),
         ]
         .spacing(6)
         .align_y(Alignment::Center),
@@ -415,13 +427,14 @@ fn volume_line<'a, M: Clone + 'a>(level: f32, on_change: OnLevel<M>) -> Element<
 fn seek_line<'a, M: Clone + 'a>(progress: f32, on_seek: Option<OnLevel<M>>) -> Element<'a, M> {
     let (p, c) = (tokens(), chrome());
     match on_seek {
-        Some(on_seek) => slider(0.0..=1.0, progress.clamp(0.0, 1.0), on_seek)
-            // iced's slider steps by 1.0 by default, which over a 0..=1 range
-            // would snap to just the endpoints.
-            .step(0.001_f32)
-            .style(super::slider::plain_style(c))
-            .height(SEEK_HEIGHT)
-            .into(),
+        Some(on_seek) => super::slider::dressed(
+            slider(0.0..=1.0, progress.clamp(0.0, 1.0), on_seek)
+                // iced's slider steps by 1.0 by default, which over a 0..=1 range
+                // would snap to just the endpoints.
+                .step(0.001_f32)
+                .height(slider_height()),
+            progress,
+        ),
         None => container(Space::new().height(SEEK_HEIGHT))
             .width(Length::Fill)
             .style(move |_theme| container::Style {

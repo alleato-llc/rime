@@ -21,10 +21,11 @@ to it on the next version bump).
 
 ## Map
 
-One crate, three modules, and three behind features: `testing` (headless
+One crate, three modules, and what is behind features: `testing` (headless
 rendering, golden images and the `Harness` for host GUIs' tests), `native`
 (the macOS window chrome, material and Dock icon; the kit's only `unsafe`)
-and `app-icon` (an app's icon from one SVG). `format` holds the plain
+`app-icon` (an app's icon from one SVG)
+and `retro-fonts` (`typography::retro`: two embedded typefaces for the retro themes; keep their `OFL.txt` beside them). `format` holds the plain
 text helpers (`grouped`, `hex_dump`).
 
 - `theme` — the visual language. `Palette` (nine semantic tokens), the palette
@@ -44,7 +45,7 @@ text helpers (`grouped`, `hex_dump`).
   themselves (editor caret, syntax) stay in the *app*, never here.
 - `widgets` — one primitive per file (`button`, `card`, `input`, `pill`, `stat`,
   `status_bar`, `field`/`labeled`, `segmented`, `path_field`, `meter`, `header`, `section`, `chart`/`line_chart`,
-  `select`, `slider`, `color_field`, `tooltip`, `toggle`, `stepper`, `modal`, `dialog`,
+  `select`, `slider`, `color_field`, `tooltip`, `toggle` (a check box in a retro chrome), `checkbox`, `scroll` (a `scrollable` whose bar has the chrome's shape; use it, or `theme::scroll_style`, for anything that scrolls), `stepper`, `modal`, `dialog`,
   `banner`, `edge` (`edged`: the active chrome's bevel around anything; nothing at all in the house look), `context_menu`, `menu` (`menu_bar` / `menu_bar_with_trailing` + `Submenu`
   flyouts), `tabs`, `settings`, `split` (two panes and a draggable divider; the host owns the size), `board` (children on a grid of weighted rows and columns, each spanning cells; `editing` freezes them and reports `Edit`s: a child moved or spanned, the shares of rows or columns, a menu asked for; the host decides and passes the arrangement back), `table` (a virtualized list of records; fixed columns resize by dragging their header edge, reported through `on_resize`/`on_resize_end`, the widths the host's; rows drag to a new place, reported through `on_move(from, to)`, the order the host's), `disclosure` (a heading that folds its content), `child_window` (a window of the app over it: the title bar's strip, a toolbar, a body; for settings and inspectors), `form` (`form_group`/`form_row`/`form_switch`: labels beside controls in rounded groups), `spectrogram` (a scrolling heat map drawn by a GPU shader from a host-owned `History` ring; blank in software renders), `bars` (a level per band, now, coloured by height through a `Gradient`), `waveform` (a signal's low and high per slice about a centre line), `level_meter` (`level_meters`: a bar per channel with a peak mark; the three are canvases, tested on the GPU in `rime/tests/signal_visuals.rs`), `graph` (cards joined by curves, laid out by the host, that zoom and pan; the host keeps the `View`; a canvas, tested on the GPU in `rime/tests/graph.rs`), `code_editor` (iced's `text_editor` at full height inside a window of its own that scrolls, because only then is the place of a `Mark` known; the host passes colours and marks as byte ranges), `grid` (virtualized spreadsheet — a custom advanced
   `Widget`: frozen headers, selection rects, per-cell `Element` overlays, per-column

@@ -9,10 +9,11 @@ use crate::typography::text;
 use iced::widget::{column, container, row, Space};
 use iced::{Border, Color, Element, Length};
 
-use super::edge::{control_border, edged, Surface};
+use super::edge::progress;
 use crate::theme::{chrome, tokens};
 
-/// Track thickness, in logical pixels.
+/// Track thickness, in logical pixels. A retro theme's bar is thicker, to have room
+/// for its blocks.
 const THICKNESS: f32 = 6.0;
 
 /// A `label` and right-aligned `readout` over a thin bar filled to `fraction`
@@ -39,7 +40,19 @@ const THICKNESS: f32 = 6.0;
 /// ```
 pub fn meter<'a, M: 'a>(label: &str, readout: &str, fraction: f32, color: Color) -> Element<'a, M> {
     let (p, c) = (tokens(), chrome());
-    let radius = c.round(THICKNESS / 2.0);
+    let head = row![
+        text(label.to_string()).size(12).color(p.muted),
+        Space::new().width(Length::Fill),
+        text(readout.to_string()).size(12).color(p.ink),
+    ];
+    if !c.is_soft() {
+        // NaN is an empty bar there too: it is neither above nothing nor full.
+        return column![head, progress(fraction, color)]
+            .spacing(5)
+            .width(Length::Fill)
+            .into();
+    }
+    let radius = THICKNESS / 2.0;
     // FillPortion takes whole parts; a thousand of them is finer than a pixel.
     // NaN (0/0 from an empty budget) clamps to an empty bar.
     let filled = if fraction.is_nan() {
@@ -69,22 +82,12 @@ pub fn meter<'a, M: 'a>(label: &str, readout: &str, fraction: f32, color: Color)
     let track = container(bar)
         .width(Length::Fill)
         .style(move |_theme| container::Style {
-            background: Some(c.field(p.hairline).into()),
+            background: Some(p.hairline.into()),
             border: Border {
                 radius: radius.into(),
-                ..control_border(c, p, 0.0)
+                ..Border::default()
             },
             ..container::Style::default()
         });
-    column![
-        row![
-            text(label.to_string()).size(12).color(p.muted),
-            Space::new().width(Length::Fill),
-            text(readout.to_string()).size(12).color(p.ink),
-        ],
-        edged(track, Surface::Etched),
-    ]
-    .spacing(5)
-    .width(Length::Fill)
-    .into()
+    column![head, track].spacing(5).width(Length::Fill).into()
 }
