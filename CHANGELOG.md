@@ -32,7 +32,9 @@ so current work lives under **Unreleased**.
   under the SIL Open Font License, and `fonts_for(theme)`.
 - **`graph`**: a diagram of cards joined by curves that zooms and pans. The
   caller lays it out and keeps the view, which starts as `View::Fit`. Scroll or
-  drag to pan, command and scroll to zoom about the pointer.
+  drag to pan, command and scroll to zoom about the pointer. A `Region` is a
+  named frame around some of the cards, and `without_levels` leaves out the bar
+  along the bottom of each card.
 - **`code_editor`**: iced's text editor with coloured text (`Ink`) and marked
   text (`Mark`), which iced's own highlighting cannot give a background to. It
   scrolls by itself, follows the caret and shows a scroll bar.

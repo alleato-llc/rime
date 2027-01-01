@@ -44,6 +44,10 @@ const ZOOM_STEP: f32 = 1.2;
 const DRAG_SLOP: f32 = 4.0;
 /// Below this zoom an edge's label is too small to read, and is left out.
 const LABELS_FROM: f32 = 0.6;
+const DASHES: LineDash<'_> = LineDash {
+    segments: &[5.0, 4.0],
+    offset: 0,
+};
 const RADIUS: f32 = 10.0;
 /// The coloured stripe down a card's left edge.
 const STRIPE: f32 = 5.0;
@@ -90,6 +94,21 @@ pub struct Edge {
     pub faded: bool,
 }
 
+/// A frame around some of the cards, with a name on top: what they have in
+/// common, such as a network or a team.
+#[derive(Debug, Clone)]
+pub struct Region {
+    /// What the messages call it. Cards and regions share their numbers.
+    pub id: usize,
+    /// Where it is. The name takes the top 44.
+    pub bounds: Rectangle,
+    pub title: String,
+    pub subtitle: String,
+    /// Of the outline.
+    pub color: Color,
+    pub dashed: bool,
+}
+
 /// What part of the graph shows. It does not depend on the size of the
 /// pane, so it can be kept, and set to go somewhere.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -128,6 +147,8 @@ pub struct Graph<'a, M> {
 }
 
 struct Scene {
+    regions: Vec<Region>,
+    has_levels: bool,
     cards: Vec<Card>,
     edges: Vec<Edge>,
     size: Size,
@@ -153,7 +174,13 @@ impl<M> Clone for Handlers<'_, M> {
 /// it is given.
 pub fn graph<'a, M: Clone + 'a>(cards: Vec<Card>, edges: Vec<Edge>, size: Size) -> Graph<'a, M> {
     Graph {
-        scene: Scene { cards, edges, size },
+        scene: Scene {
+            regions: Vec::new(),
+            has_levels: true,
+            cards,
+            edges,
+            size,
+        },
         view: View::Fit,
         selected: None,
         hovered: None,
@@ -166,6 +193,19 @@ pub fn graph<'a, M: Clone + 'a>(cards: Vec<Card>, edges: Vec<Edge>, size: Size) 
 }
 
 impl<'a, M: Clone + 'a> Graph<'a, M> {
+    /// Frames, drawn behind the cards and the edges.
+    pub fn regions(mut self, regions: Vec<Region>) -> Self {
+        self.scene.regions = regions;
+        self
+    }
+
+    /// Leaves out the bar along the bottom of each card, for cards that have
+    /// nothing to measure. Their figures move down into its place.
+    pub fn without_levels(mut self) -> Self {
+        self.scene.has_levels = false;
+        self
+    }
+
     /// The part to show.
     pub fn view(mut self, view: View) -> Self {
         self.view = view;
@@ -345,6 +385,11 @@ impl<M> Painter<'_, M> {
             .rev()
             .find(on_it)
             .map(|card| card.id)
+            .or_else(|| {
+                let mut regions = self.scene.regions.iter().rev();
+                let on_it = regions.find(|region| region.bounds.contains(point));
+                on_it.map(|region| region.id)
+            })
     }
 
     /// The message for looking at `center`, which stays on the graph.
@@ -449,6 +494,9 @@ impl<M> canvas::Program<M> for Painter<'_, M> {
         frame.scale(self.zoom);
         frame.translate(Vector::new(-self.center.x, -self.center.y));
 
+        for region in &self.scene.regions {
+            self.draw_region(&mut frame, region);
+        }
         // Those that stand out go over the others.
         for is_faded in [true, false] {
             let edges = self.scene.edges.iter();
@@ -505,6 +553,48 @@ impl<M> Painter<'_, M> {
         }
     }
 
+    fn draw_region(&self, frame: &mut Frame, region: &Region) {
+        let palette = &self.palette;
+        let bounds = region.bounds;
+        let radius = self.chrome.corner(RADIUS);
+        let body = Path::rounded_rectangle(bounds.position(), bounds.size(), radius.into());
+        let is_hovered = self.hovered == Some(region.id);
+        let share = if is_hovered { 0.75 } else { 0.5 };
+        frame.fill(&body, mix(palette.bg, palette.surface, share));
+        let (outline, width) = if self.selected == Some(region.id) {
+            (palette.accent, 2.5)
+        } else {
+            (region.color, 1.0)
+        };
+        let mut stroke = Stroke::default()
+            .with_color(outline)
+            .with_width((width * self.zoom).max(0.75));
+        if region.dashed {
+            stroke.line_dash = DASHES;
+        }
+        frame.stroke(&body, stroke);
+        let inset = RADIUS + 4.0;
+        let room = bounds.width - 2.0 * inset;
+        let font = self.fonts.body_or(Font::DEFAULT);
+        let mut line = |content: &str, y: f32, size: f32, color: Color, font: Font| {
+            let content = fit_at::<Renderer>(content, room, font, size);
+            let at = Point::new(bounds.x + inset, bounds.y + y);
+            let mut text = self.text(content, at, size, color);
+            text.font = font;
+            frame.fill_text(text);
+        };
+        line(&region.title, 16.0, TITLE, palette.ink, self.title_font());
+        line(&region.subtitle, 33.0, SMALL, palette.muted, font);
+    }
+
+    fn title_font(&self) -> Font {
+        let font = self.fonts.body_or(Font::DEFAULT);
+        Font {
+            weight: iced::font::Weight::Semibold,
+            ..self.fonts.heading().unwrap_or(font)
+        }
+    }
+
     fn draw_edge(&self, frame: &mut Frame, edge: &Edge) {
         let color = self.shade(edge.color, edge.faded);
         let bend = (edge.to.y - edge.from.y) * 0.45;
@@ -524,10 +614,7 @@ impl<M> Painter<'_, M> {
             .with_color(color)
             .with_width(edge.width * self.zoom);
         if edge.dashed {
-            stroke.line_dash = LineDash {
-                segments: &[5.0, 4.0],
-                offset: 0,
-            };
+            stroke.line_dash = DASHES;
         }
         frame.stroke(&curve, stroke);
         let arrow = Path::new(|path| {
@@ -607,13 +694,12 @@ impl<M> Painter<'_, M> {
             self.text(content, Point::new(left, bounds.y + y), size, shade(color))
         };
         let mut title = line(&card.title, 18.0, TITLE, palette.ink);
-        title.font = self.fonts.heading().unwrap_or(font);
-        title.font.weight = iced::font::Weight::Semibold;
+        title.font = self.title_font();
         frame.fill_text(title);
         frame.fill_text(line(&card.subtitle, 36.0, SMALL, palette.muted));
 
         let bottom = bounds.y + bounds.height;
-        let figures = bottom - 24.0;
+        let figures = bottom - if self.scene.has_levels { 24.0 } else { 14.0 };
         let mut x = left;
         for (text, color) in &card.readouts {
             frame.fill_text(self.text(text.clone(), Point::new(x, figures), SMALL, shade(*color)));
@@ -630,6 +716,9 @@ impl<M> Painter<'_, M> {
             frame.fill_text(self.text(text.clone(), at, SMALL, shade(*color)));
         }
 
+        if !self.scene.has_levels {
+            return;
+        }
         let track = Point::new(left, bottom - 10.0);
         let mut bar = |width: f32, color| {
             let bar = Path::rounded_rectangle(track, Size::new(width, 3.0), 1.5.into());

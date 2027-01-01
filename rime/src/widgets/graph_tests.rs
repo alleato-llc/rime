@@ -152,4 +152,31 @@ mod pressed {
             );
         }
     }
+
+    /// A card is on top of the region that it is in.
+    #[test]
+    fn regions_are_pressed_where_no_card_is() {
+        let _ = settings();
+        let region = Region {
+            id: 9,
+            bounds: Rectangle::new(Point::new(0.0, 100.0), Size::new(300.0, 250.0)),
+            title: "Region".into(),
+            subtitle: String::new(),
+            color: Color::BLACK,
+            dashed: true,
+        };
+        let cards = vec![card(7, 0.0, 0.0), card(8, 0.0, 200.0)];
+        let graph = graph(cards, Vec::new(), CONTENT)
+            .regions(vec![region])
+            .without_levels()
+            .on_select(Msg::Select);
+        let mut ui = simulator(CONTENT, graph);
+        for (x, y) in [(50.0, 120.0), (50.0, 220.0), (350.0, 220.0)] {
+            moved_to(&mut ui, x, y);
+            button(&mut ui, mouse::Event::ButtonPressed);
+            button(&mut ui, mouse::Event::ButtonReleased);
+        }
+        let pressed = [Some(9), Some(8), None].map(Msg::Select);
+        assert!(ui.into_messages().eq(pressed));
+    }
 }
